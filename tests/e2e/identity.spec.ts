@@ -233,7 +233,12 @@ test('connect YouTube and X through their OAuth callbacks and enable destination
     await page.goto(path + '/channels');
     await page.getByRole('button', { name: 'Authorize or reconnect YouTube channel' }).click();
     await expect(page.getByRole('status')).toHaveText('Channel connected.');
+    // Wait for X's return to Channels to finish before navigating again (the redirect otherwise interrupts it).
+    const xReturn = page.waitForResponse((response) => response.url().includes('/api/connect/x?'));
     await page.getByRole('button', { name: 'Authorize or reconnect X account' }).click();
+    await xReturn;
+    await page.waitForLoadState('load');
+    await expect(page.getByRole('status')).toHaveText('Channel connected.');
     await expect.poll(() => prisma.channel.count({
       where: { workspaceId: workspace.id, provider: { in: ['youtube', 'x'] } },
     })).toBe(2);
