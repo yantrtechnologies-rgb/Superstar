@@ -9,7 +9,7 @@ import { canManageTeam, WorkspaceAccessError } from './workspaces';
 
 /**
  * Reminder channels cover places no app can post to: Facebook personal profiles and Groups (Meta removed that access
- * in 2018 and 2024), Instagram personal accounts, TikTok without an approved app. When a post is due, a workspace
+ * in 2018 and 2024), Instagram personal accounts, WhatsApp. When a post is due, a workspace
  * member is emailed the post kit; the Reminders page has the text to copy, the media to download and a link to open
  * the network. The destination counts as "reminder sent" (PUBLISHED), and is marked posted once someone confirms it.
  */
@@ -17,7 +17,6 @@ export const reminderNetworks = {
   'facebook-profile': { name: 'Facebook profile', open: 'https://www.facebook.com/' },
   'facebook-group': { name: 'Facebook Group', open: 'https://www.facebook.com/groups/feed/' },
   'instagram-personal': { name: 'Instagram personal account', open: 'https://www.instagram.com/' },
-  tiktok: { name: 'TikTok', open: 'https://www.tiktok.com/upload' },
   // WhatsApp has no API for Channels, Status or groups, so these are posted by hand from the reminder.
   'whatsapp-channel': { name: 'WhatsApp Channel', open: 'https://web.whatsapp.com/' },
   'whatsapp-status': { name: 'WhatsApp Status', open: 'https://web.whatsapp.com/' },

@@ -14,8 +14,6 @@ Inventory from the brief, with known destination distinctions to verify. Researc
 | Threads | Profile, media and replies |
 | YouTube | Pending. Upload through videos.insert. Google removed the blanket private-only restriction on uploads from unverified API projects on November 2, 2026. OAuth project access and account-specific visibility still require live verification. [Video uploads](https://developers.google.com/youtube/v3/docs/videos/insert) · [Revision history](https://developers.google.com/youtube/data/revision_history#november-2-2026) |
 | Google Business Profile | Location; updates, offers and events |
-| TikTok | Pending. Direct Post uses `video.publish`, requires creator settings and consent, and has an audit gate for public visibility. Inbox upload uses `video.upload` and requires the user to finish in TikTok. URL-based transfers require verified ownership. [Direct Post](https://developers.tiktok.com/docs/en/content-posting-api-reference-direct-post) · [Inbox upload](https://developers.tiktok.com/docs/en/content-posting-api-reference-upload-video) |
-| TikTok Business | Separate adapter and permissions to confirm |
 | Pinterest | Board, destination link and video cover |
 | Dribbble | Shot creation access |
 | Kick | Supported destination and write operation |

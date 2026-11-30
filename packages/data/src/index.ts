@@ -6,7 +6,6 @@ export { beginSlackConnection, completeSlackConnection, disconnectSlack, slackCo
 export { beginPinterestConnection, completePinterestConnection, disconnectPinterest, pinterestConfigured } from './pinterest';
 export { beginRedditConnection, completeRedditConnection, disconnectReddit, redditConfigured } from './reddit';
 export { beginGoogleBusinessConnection, completeGoogleBusinessConnection, disconnectGoogleBusiness, googleBusinessConfigured } from './google-business';
-export { beginTikTokConnection, completeTikTokConnection, disconnectTikTok, tiktokConfigured } from './tiktok';
 export * from './publishing';
 export * from './assets';
 export * from './provider-contract';

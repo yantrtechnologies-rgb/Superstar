@@ -1,7 +1,7 @@
 'use server';
 
 import {
-  AssetStorageError, beginDiscordInstall, beginSlackConnection, beginTikTokConnection, disconnectSlack, disconnectTikTok, beginPinterestConnection, beginRedditConnection, beginGoogleBusinessConnection, disconnectPinterest, disconnectReddit, disconnectGoogleBusiness, beginInstagramDirectConnection, disconnectInstagramDirect, beginLinkedInConnection, beginXConnection, beginYouTubeConnection, cancelPost, connectChannel,
+  AssetStorageError, beginDiscordInstall, beginSlackConnection, disconnectSlack, beginPinterestConnection, beginRedditConnection, beginGoogleBusinessConnection, disconnectPinterest, disconnectReddit, disconnectGoogleBusiness, beginInstagramDirectConnection, disconnectInstagramDirect, beginLinkedInConnection, beginXConnection, beginYouTubeConnection, cancelPost, connectChannel,
   disconnectLinkedIn, disconnectX, disconnectYouTube, ProviderConfigurationError, PostingSlotUnavailableError,
   approveForChannels, imageLimit, videoLimit, providerIds, providers, savePost, schedulePost,
   transitionPost, WorkspaceAccessError, PlanLimitError,
@@ -143,10 +143,9 @@ export async function disconnectLinkedInAction(form: FormData) {
 
 export async function startOAuthAction(form: FormData) {
   await run(form, 'channels', async (actor, slug) => {
-    const provider = z.enum(['linkedin', 'linkedin-pages', 'youtube', 'x', 'instagram-direct', 'discord', 'slack', 'tiktok', 'pinterest', 'reddit', 'google-business']).parse(form.get('provider'));
+    const provider = z.enum(['linkedin', 'linkedin-pages', 'youtube', 'x', 'instagram-direct', 'discord', 'slack', 'pinterest', 'reddit', 'google-business']).parse(form.get('provider'));
     const destination = provider === 'discord' ? await beginDiscordInstall(actor, slug)
       : provider === 'slack' ? await beginSlackConnection(actor, slug)
-      : provider === 'tiktok' ? await beginTikTokConnection(actor, slug)
       : provider === 'pinterest' ? await beginPinterestConnection(actor, slug)
       : provider === 'reddit' ? await beginRedditConnection(actor, slug)
       : provider === 'google-business' ? await beginGoogleBusinessConnection(actor, slug)
@@ -160,10 +159,9 @@ export async function startOAuthAction(form: FormData) {
 
 export async function disconnectOAuthAction(form: FormData) {
   await run(form, 'channels', async (actor, slug) => {
-    const provider = z.enum(['linkedin', 'youtube', 'x', 'instagram-direct', 'slack', 'tiktok', 'pinterest', 'reddit', 'google-business']).parse(form.get('provider'));
+    const provider = z.enum(['linkedin', 'youtube', 'x', 'instagram-direct', 'slack', 'pinterest', 'reddit', 'google-business']).parse(form.get('provider'));
     const channelId = z.uuid().parse(form.get('channelId'));
     if (provider === 'slack') await disconnectSlack(actor, slug, channelId);
-    else if (provider === 'tiktok') await disconnectTikTok(actor, slug, channelId);
     else if (provider === 'pinterest') await disconnectPinterest(actor, slug, channelId);
     else if (provider === 'reddit') await disconnectReddit(actor, slug, channelId);
     else if (provider === 'google-business') await disconnectGoogleBusiness(actor, slug, channelId);

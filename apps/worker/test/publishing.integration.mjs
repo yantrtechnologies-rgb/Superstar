@@ -718,9 +718,9 @@ test('an approved Discord follow-up waits for a confirmed parent and sends once'
       prisma.channel.create({ data: {
         workspaceId: workspace.id, provider: 'discord', externalId: ids.bad, guildId: ids.guild, name: 'denied',
       } }),
-      // A network without follow-up replies (TikTok) cannot take a post that has one.
+      // A network without follow-up replies (Reddit) cannot take a post that has one.
       prisma.channel.create({ data: {
-        workspaceId: workspace.id, provider: 'tiktok', externalId: 'tiktok-open-id-1', name: 'tiktok',
+        workspaceId: workspace.id, provider: 'reddit', externalId: 'u_superstar_test', name: 'reddit',
       } }),
     ]);
     const draft = await savePost(owner.id, workspace.slug, 'Original announcement', undefined, undefined, undefined, {

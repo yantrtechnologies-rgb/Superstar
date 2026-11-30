@@ -27,7 +27,6 @@ const messages: Record<string, string> = {
   'youtube-unavailable': 'YouTube authorization was unsuccessful. Check Google OAuth configuration and try again.',
   'youtube-no-channel': 'That Google account has no YouTube channel. Create a channel at youtube.com, then connect again.',
   'slack-unavailable': 'Slack did not finish connecting, so nothing was added. Try again and pick a channel on Slack\'s screen.',
-  'tiktok-unavailable': 'TikTok sign-in was unsuccessful, so nothing was connected. Try again and approve both requested permissions.',
   'pinterest-unavailable': 'Pinterest sign-in was unsuccessful, so nothing was connected. Try again and allow access.',
   'pinterest-no-boards': 'That Pinterest account has no boards yet. Create a board on Pinterest, then connect again.',
   'reddit-unavailable': 'Reddit sign-in was unsuccessful, so nothing was connected. Try again and click Allow.',
@@ -55,7 +54,6 @@ const accountNotes: Record<string, { text: string; signOut?: string }> = {
   'instagram-direct': { text: 'Instagram always asks you to log in, so you can pick the right account. It must be a Business or Creator account (free to switch in the Instagram app); no Facebook Page is needed.' },
   youtube: { text: 'Google shows its account chooser. Pick your own account, or "Use another account".' },
   slack: { text: 'Slack asks which channel Superstar may post to. Each connection is one channel; connect again to add more. For a private channel, invite the Superstar app to it first.' },
-  tiktok: { text: 'TikTok shows its own sign-in, so you can pick the account. Until TikTok approves Superstar, videos post as private (only visible to you); you can make them public in the TikTok app.' },
   linkedin: { text: 'LinkedIn always connects the account already signed in on this browser and cannot be asked to switch. If that is not you, sign out of LinkedIn first.', signOut: 'https://www.linkedin.com/m/logout/' },
   x: { text: 'On X\'s page, tick "I trust this app" first: the Authorize app button stays greyed out until you do. X connects the account already signed in on this browser. If that is not you, sign out of X first.', signOut: 'https://x.com/logout' },
 };
@@ -86,7 +84,7 @@ export default async function Channels({ params, searchParams }: {
   const links = canManage ? await listConnectLinks(user.id, workspace) : [];
   const recipients = canManage ? await reminderRecipients(user.id, workspace) : [];
   const discordChoices = canManage ? await listDiscordChannelChoices(user.id, workspace) : { servers: 0, channels: [] };
-  const marks: Record<string, string> = { facebook: 'f', instagram: 'ig', linkedin: 'in', youtube: '▶', x: 'X', telegram: 'tg', discord: 'dc', slack: 'sl', tiktok: 'tt', pinterest: 'P', reddit: 'r/', 'google-business': 'G', reminder: '⏰', 'instagram-direct': 'ig' };
+  const marks: Record<string, string> = { facebook: 'f', instagram: 'ig', linkedin: 'in', youtube: '▶', x: 'X', telegram: 'tg', discord: 'dc', slack: 'sl', pinterest: 'P', reddit: 'r/', 'google-business': 'G', reminder: '⏰', 'instagram-direct': 'ig' };
   return (
     <>
       <header className="page-header">
@@ -142,7 +140,7 @@ export default async function Channels({ params, searchParams }: {
                     <button type="submit" className="btn">Disconnect {channel.name}</button>
                   </form>
                 )}
-                {(['linkedin', 'youtube', 'x', 'instagram-direct', 'slack', 'tiktok', 'pinterest', 'reddit', 'google-business'].includes(channel.provider)) && canManage && credential && (
+                {(['linkedin', 'youtube', 'x', 'instagram-direct', 'slack', 'pinterest', 'reddit', 'google-business'].includes(channel.provider)) && canManage && credential && (
                   <form action={disconnectOAuthAction}>
                     <input type="hidden" name="workspace" value={workspace} />
                     <input type="hidden" name="channelId" value={channel.id} />
@@ -191,8 +189,8 @@ export default async function Channels({ params, searchParams }: {
             const configured = provider.kind === 'oauth' ? provider.configured()
               : Boolean(process.env[provider.tokenEnv] && process.env[provider.grantsEnv]);
             // Instagram Login needs its own Instagram app credentials, which Meta no longer issues to newer apps; hide it until set up.
-            // TikTok is hidden until its app is configured (it is unavailable in India for now).
-            if (['instagram-direct', 'tiktok', 'pinterest', 'reddit', 'google-business'].includes(id) && !configured) return null;
+            // Networks whose developer app is not set up yet stay hidden.
+            if (['instagram-direct', 'pinterest', 'reddit', 'google-business'].includes(id) && !configured) return null;
             if (id === 'discord' && (discordInstallConfigured() || process.env.DISCORD_BOT_TOKEN)) {
               return (
                 <section key={id} id="discord" className="provider-card">
