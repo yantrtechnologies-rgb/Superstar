@@ -23,6 +23,11 @@ on:
 permissions:
   contents: read
 
+# Only the newest build matters: a new push cancels mobile builds still waiting or running.
+concurrency:
+  group: mobile-apps
+  cancel-in-progress: true
+
 jobs:
   android:
     runs-on: ubuntu-latest
