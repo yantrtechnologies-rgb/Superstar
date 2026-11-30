@@ -9,9 +9,12 @@ import { youtube } from './youtube';
 import { x } from './x';
 import { slack } from './slack';
 import { tiktok } from './tiktok';
+import { pinterest } from './pinterest';
+import { reddit } from './reddit';
+import { googleBusiness } from './google-business';
 
 export const providers: Record<ProviderId, ProviderAdapter> = {
-  discord, telegram, linkedin, facebook, instagram, youtube, x, 'instagram-direct': instagramDirect, slack, tiktok, reminder,
+  discord, telegram, linkedin, facebook, instagram, youtube, x, 'instagram-direct': instagramDirect, slack, tiktok, pinterest, reddit, 'google-business': googleBusiness, reminder,
 };
 
 export function getProvider(id: string): ProviderAdapter | undefined {

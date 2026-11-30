@@ -1,4 +1,4 @@
-export const providerIds = ['discord', 'telegram', 'linkedin', 'facebook', 'instagram', 'youtube', 'x', 'instagram-direct', 'slack', 'tiktok', 'reminder'] as const;
+export const providerIds = ['discord', 'telegram', 'linkedin', 'facebook', 'instagram', 'youtube', 'x', 'instagram-direct', 'slack', 'tiktok', 'pinterest', 'reddit', 'google-business', 'reminder'] as const;
 export type ProviderId = (typeof providerIds)[number];
 
 export class ProviderConfigurationError extends Error {}

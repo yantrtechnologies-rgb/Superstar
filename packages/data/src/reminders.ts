@@ -18,6 +18,10 @@ export const reminderNetworks = {
   'facebook-group': { name: 'Facebook Group', open: 'https://www.facebook.com/groups/feed/' },
   'instagram-personal': { name: 'Instagram personal account', open: 'https://www.instagram.com/' },
   tiktok: { name: 'TikTok', open: 'https://www.tiktok.com/upload' },
+  // WhatsApp has no API for Channels, Status or groups, so these are posted by hand from the reminder.
+  'whatsapp-channel': { name: 'WhatsApp Channel', open: 'https://web.whatsapp.com/' },
+  'whatsapp-status': { name: 'WhatsApp Status', open: 'https://web.whatsapp.com/' },
+  'whatsapp-group': { name: 'WhatsApp group', open: 'https://web.whatsapp.com/' },
   other: { name: 'Other network', open: null },
 } as const;
 export type ReminderNetwork = keyof typeof reminderNetworks;

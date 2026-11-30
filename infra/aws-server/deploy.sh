@@ -46,7 +46,9 @@ if [ -n "$DISCORDSECRET" ] && [ -n "$DISCORDCLIENT" ]; then
 fi
 unset DISCORDTOKEN DISCORDSECRET
 # Slack and TikTok apps: the ID is plain, the secret encrypted (pasted by the operator). Each pair loads only when both exist.
-for pair in 'slack-client-id:SLACK_CLIENT_ID:slack-client-secret:SLACK_CLIENT_SECRET' 'tiktok-client-key:TIKTOK_CLIENT_KEY:tiktok-client-secret:TIKTOK_CLIENT_SECRET'; do
+for pair in 'slack-client-id:SLACK_CLIENT_ID:slack-client-secret:SLACK_CLIENT_SECRET' 'tiktok-client-key:TIKTOK_CLIENT_KEY:tiktok-client-secret:TIKTOK_CLIENT_SECRET' \
+  'pinterest-app-id:PINTEREST_APP_ID:pinterest-app-secret:PINTEREST_APP_SECRET' 'reddit-client-id:REDDIT_CLIENT_ID:reddit-client-secret:REDDIT_CLIENT_SECRET' \
+  'google-business-client-id:GOOGLE_BUSINESS_CLIENT_ID:google-business-client-secret:GOOGLE_BUSINESS_CLIENT_SECRET'; do
   IFS=: read -r idparam idkey secretparam secretkey <<< "$pair"
   IDVALUE=$(aws ssm get-parameter --region $REGION --name /superstar/$idparam --query Parameter.Value --output text 2>/dev/null || true)
   SECRETVALUE=$(aws ssm get-parameter --region $REGION --name /superstar/$secretparam --with-decryption --query Parameter.Value --output text 2>/dev/null || true)
@@ -56,6 +58,9 @@ for pair in 'slack-client-id:SLACK_CLIENT_ID:slack-client-secret:SLACK_CLIENT_SE
   fi
   unset IDVALUE SECRETVALUE
 done
+# Google Business Profile shows only after Google approves API access: set /superstar/google-business-enabled to true.
+GBP=$(aws ssm get-parameter --region $REGION --name /superstar/google-business-enabled --query Parameter.Value --output text 2>/dev/null || true)
+if [ "$GBP" = "true" ]; then sed -i '/^GOOGLE_BUSINESS_ENABLED=/d' $ENVFILE; echo 'GOOGLE_BUSINESS_ENABLED=true' >> $ENVFILE; fi
 
 # Redis for the public API's per-key rate limit. Listens on this machine only.
 if ! systemctl is-active --quiet redis6 && ! systemctl is-active --quiet valkey; then

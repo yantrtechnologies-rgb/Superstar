@@ -61,12 +61,14 @@ export async function publishDestination(id: string): Promise<number | null> {
         const images: PublishingImage[] = [];
         // Instagram downloads media from a signed URL, and reminder channels only link to it, so neither needs the bytes.
         const byUrl = ['instagram', 'instagram-direct'].includes(destination.channel.provider);
+        // Google Business Profile also downloads the photo from the signed URL, but the bytes are still read to validate it.
+        const signedUrl = byUrl || destination.channel.provider === 'google-business';
         const skipBytes = byUrl || destination.channel.provider === 'reminder';
         for (const asset of ordered) {
           images.push({
             bytes: skipBytes ? new Uint8Array(0) : asset.type === 'video/mp4' ? await readVideo(asset, workspaceId) : await readImage(asset, workspaceId),
             type: asset.type,
-            url: byUrl ? createMetaAssetUrl(asset.id, workspaceId) : undefined,
+            url: signedUrl ? createMetaAssetUrl(asset.id, workspaceId) : undefined,
           });
         }
         const format = revisionFormats(revision.formats)[destination.channelId] ?? 'post';

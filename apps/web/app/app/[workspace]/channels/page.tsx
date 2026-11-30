@@ -28,6 +28,12 @@ const messages: Record<string, string> = {
   'youtube-no-channel': 'That Google account has no YouTube channel. Create a channel at youtube.com, then connect again.',
   'slack-unavailable': 'Slack did not finish connecting, so nothing was added. Try again and pick a channel on Slack\'s screen.',
   'tiktok-unavailable': 'TikTok sign-in was unsuccessful, so nothing was connected. Try again and approve both requested permissions.',
+  'pinterest-unavailable': 'Pinterest sign-in was unsuccessful, so nothing was connected. Try again and allow access.',
+  'pinterest-no-boards': 'That Pinterest account has no boards yet. Create a board on Pinterest, then connect again.',
+  'reddit-unavailable': 'Reddit sign-in was unsuccessful, so nothing was connected. Try again and click Allow.',
+  'google-business-unavailable': 'Google Business Profile sign-in was unsuccessful. Use the Google account that manages your business, and allow access.',
+  'google-business-none': 'That Google account manages no business locations. Use the account that owns or manages your Business Profile.',
+  'plan-partial': 'Some accounts were connected, but your plan has no room for all of them. Upgrade on the Billing page to add the rest.',
   'x-unavailable': 'X authorization was unsuccessful. Check the X app configuration and try again.',
   'link-created': 'Connect link created. Copy it below and send it to your client.',
   'link-revoked': 'Connect link revoked. It no longer works.',
@@ -80,7 +86,7 @@ export default async function Channels({ params, searchParams }: {
   const links = canManage ? await listConnectLinks(user.id, workspace) : [];
   const recipients = canManage ? await reminderRecipients(user.id, workspace) : [];
   const discordChoices = canManage ? await listDiscordChannelChoices(user.id, workspace) : { servers: 0, channels: [] };
-  const marks: Record<string, string> = { facebook: 'f', instagram: 'ig', linkedin: 'in', youtube: '▶', x: 'X', telegram: 'tg', discord: 'dc', slack: 'sl', tiktok: 'tt', reminder: '⏰', 'instagram-direct': 'ig' };
+  const marks: Record<string, string> = { facebook: 'f', instagram: 'ig', linkedin: 'in', youtube: '▶', x: 'X', telegram: 'tg', discord: 'dc', slack: 'sl', tiktok: 'tt', pinterest: 'P', reddit: 'r/', 'google-business': 'G', reminder: '⏰', 'instagram-direct': 'ig' };
   return (
     <>
       <header className="page-header">
@@ -136,7 +142,7 @@ export default async function Channels({ params, searchParams }: {
                     <button type="submit" className="btn">Disconnect {channel.name}</button>
                   </form>
                 )}
-                {(['linkedin', 'youtube', 'x', 'instagram-direct', 'slack', 'tiktok'].includes(channel.provider)) && canManage && credential && (
+                {(['linkedin', 'youtube', 'x', 'instagram-direct', 'slack', 'tiktok', 'pinterest', 'reddit', 'google-business'].includes(channel.provider)) && canManage && credential && (
                   <form action={disconnectOAuthAction}>
                     <input type="hidden" name="workspace" value={workspace} />
                     <input type="hidden" name="channelId" value={channel.id} />
@@ -186,7 +192,7 @@ export default async function Channels({ params, searchParams }: {
               : Boolean(process.env[provider.tokenEnv] && process.env[provider.grantsEnv]);
             // Instagram Login needs its own Instagram app credentials, which Meta no longer issues to newer apps; hide it until set up.
             // TikTok is hidden until its app is configured (it is unavailable in India for now).
-            if ((id === 'instagram-direct' || id === 'tiktok') && !configured) return null;
+            if (['instagram-direct', 'tiktok', 'pinterest', 'reddit', 'google-business'].includes(id) && !configured) return null;
             if (id === 'discord' && (discordInstallConfigured() || process.env.DISCORD_BOT_TOKEN)) {
               return (
                 <section key={id} id="discord" className="provider-card">
