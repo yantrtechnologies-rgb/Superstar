@@ -2,6 +2,8 @@ export { prisma } from './client';
 export * from './workspaces';
 export * from './discord';
 export * from './discord-install';
+export { beginSlackConnection, completeSlackConnection, disconnectSlack, slackConfigured } from './slack';
+export { beginTikTokConnection, completeTikTokConnection, disconnectTikTok, tiktokConfigured } from './tiktok';
 export * from './publishing';
 export * from './assets';
 export * from './provider-contract';

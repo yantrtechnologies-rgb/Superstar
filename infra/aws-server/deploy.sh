@@ -45,6 +45,17 @@ if [ -n "$DISCORDSECRET" ] && [ -n "$DISCORDCLIENT" ]; then
   printf 'DISCORD_CLIENT_ID=%s\nDISCORD_CLIENT_SECRET=%s\n' "$(printf '%s' "$DISCORDCLIENT" | tr -cd '0-9')" "$(printf '%s' "$DISCORDSECRET" | tr -d '[:space:]')" >> $ENVFILE
 fi
 unset DISCORDTOKEN DISCORDSECRET
+# Slack and TikTok apps: the ID is plain, the secret encrypted (pasted by the operator). Each pair loads only when both exist.
+for pair in 'slack-client-id:SLACK_CLIENT_ID:slack-client-secret:SLACK_CLIENT_SECRET' 'tiktok-client-key:TIKTOK_CLIENT_KEY:tiktok-client-secret:TIKTOK_CLIENT_SECRET'; do
+  IFS=: read -r idparam idkey secretparam secretkey <<< "$pair"
+  IDVALUE=$(aws ssm get-parameter --region $REGION --name /superstar/$idparam --query Parameter.Value --output text 2>/dev/null || true)
+  SECRETVALUE=$(aws ssm get-parameter --region $REGION --name /superstar/$secretparam --with-decryption --query Parameter.Value --output text 2>/dev/null || true)
+  if [ -n "$IDVALUE" ] && [ -n "$SECRETVALUE" ]; then
+    sed -i "/^$idkey=/d; /^$secretkey=/d" $ENVFILE
+    printf '%s=%s\n%s=%s\n' "$idkey" "$(printf '%s' "$IDVALUE" | tr -d '[:space:]')" "$secretkey" "$(printf '%s' "$SECRETVALUE" | tr -d '[:space:]')" >> $ENVFILE
+  fi
+  unset IDVALUE SECRETVALUE
+done
 
 # Redis for the public API's per-key rate limit. Listens on this machine only.
 if ! systemctl is-active --quiet redis6 && ! systemctl is-active --quiet valkey; then

@@ -7,9 +7,11 @@ import { reminder } from './reminders';
 import { telegram } from './telegram';
 import { youtube } from './youtube';
 import { x } from './x';
+import { slack } from './slack';
+import { tiktok } from './tiktok';
 
 export const providers: Record<ProviderId, ProviderAdapter> = {
-  discord, telegram, linkedin, facebook, instagram, youtube, x, 'instagram-direct': instagramDirect, reminder,
+  discord, telegram, linkedin, facebook, instagram, youtube, x, 'instagram-direct': instagramDirect, slack, tiktok, reminder,
 };
 
 export function getProvider(id: string): ProviderAdapter | undefined {
