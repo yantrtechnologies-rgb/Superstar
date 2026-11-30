@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import { Plus_Jakarta_Sans } from 'next/font/google';
 import type { ReactNode } from 'react';
+import { AppBridge } from './app-bridge';
 import { siteUrl } from './company';
 import './globals.css';
 
@@ -26,5 +27,5 @@ export const metadata: Metadata = {
 export const viewport: Viewport = { themeColor: '#0a0910', colorScheme: 'dark' };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
-  return <html lang="en" className={sans.variable}><body>{children}</body></html>;
+  return <html lang="en" className={sans.variable}><body>{children}<AppBridge /></body></html>;
 }

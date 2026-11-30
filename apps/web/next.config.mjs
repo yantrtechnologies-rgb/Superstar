@@ -7,6 +7,13 @@ const config = {
   async redirects() {
     return [{ source: '/favicon.ico', destination: '/icon.png', permanent: true }];
   },
+  // App Links (Android) and Universal Links (iOS) for the Superstar mobile app: served from /api/well-known.
+  async rewrites() {
+    return [
+      { source: '/.well-known/assetlinks.json', destination: '/api/well-known/assetlinks' },
+      { source: '/.well-known/apple-app-site-association', destination: '/api/well-known/apple-app-site-association' },
+    ];
+  },
   async headers() {
     return [{
       // Brand images (app icons) may be fetched by other sites, e.g. developer consoles that take the app icon.

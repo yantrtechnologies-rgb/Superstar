@@ -1,0 +1,29 @@
+{
+  "appId": "in.xolnet.superstar",
+  "appName": "Superstar",
+  "webDir": "www",
+  "server": {
+    "url": "https://superstar.xolnet.in/app",
+    "cleartext": false,
+    "errorPath": "offline.html"
+  },
+  "android": {
+    "allowMixedContent": false
+  },
+  "ios": {
+    "contentInset": "automatic",
+    "limitsNavigationsToAppBoundDomains": false
+  },
+  "plugins": {
+    "SplashScreen": {
+      "launchShowDuration": 1200,
+      "backgroundColor": "#123d2e",
+      "showSpinner": false
+    },
+    "StatusBar": {
+      "backgroundColor": "#123d2e",
+      "style": "DARK",
+      "overlaysWebView": false
+    }
+  }
+}

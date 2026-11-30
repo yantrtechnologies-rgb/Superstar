@@ -58,6 +58,15 @@ for pair in 'slack-client-id:SLACK_CLIENT_ID:slack-client-secret:SLACK_CLIENT_SE
   fi
   unset IDVALUE SECRETVALUE
 done
+# Mobile app link verification (not secret): ANDROID_APP_CERT_SHA256 (Play Console → App integrity → App signing
+# SHA-256, comma-separated) and APPLE_TEAM_ID, one KEY=value per line in /superstar/mobile-env.
+MOBILEENV=$(aws ssm get-parameter --region $REGION --name /superstar/mobile-env --query Parameter.Value --output text 2>/dev/null || true)
+if [ -n "$MOBILEENV" ]; then
+  while IFS= read -r line; do
+    key=${line%%=*}
+    case "$key" in ANDROID_APP_CERT_SHA256|APPLE_TEAM_ID) sed -i "/^$key=/d" $ENVFILE; printf '%s\n' "$line" >> $ENVFILE;; esac
+  done <<< "$MOBILEENV"
+fi
 # Google Business Profile shows only after Google approves API access: set /superstar/google-business-enabled to true.
 GBP=$(aws ssm get-parameter --region $REGION --name /superstar/google-business-enabled --query Parameter.Value --output text 2>/dev/null || true)
 if [ "$GBP" = "true" ]; then sed -i '/^GOOGLE_BUSINESS_ENABLED=/d' $ENVFILE; echo 'GOOGLE_BUSINESS_ENABLED=true' >> $ENVFILE; fi

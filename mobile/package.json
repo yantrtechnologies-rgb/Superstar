@@ -1,0 +1,24 @@
+{
+  "name": "superstar-mobile",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Superstar for Android and iOS: a Capacitor shell around https://superstar.xolnet.in",
+  "scripts": {
+    "assets": "capacitor-assets generate --iconBackgroundColor #123d2e --iconBackgroundColorDark #123d2e --splashBackgroundColor #123d2e --splashBackgroundColorDark #123d2e",
+    "sync": "cap sync",
+    "android:open": "cap open android",
+    "ios:open": "cap open ios"
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.0.0",
+    "@capacitor/app": "^9.0.2",
+    "@capacitor/core": "^9.0.0",
+    "@capacitor/ios": "^9.0.0",
+    "@capacitor/splash-screen": "^9.0.2",
+    "@capacitor/status-bar": "^9.0.2"
+  },
+  "devDependencies": {
+    "@capacitor/assets": "^4.0.0",
+    "@capacitor/cli": "^9.0.0"
+  }
+}
