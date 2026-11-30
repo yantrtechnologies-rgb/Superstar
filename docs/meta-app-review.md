@@ -108,7 +108,14 @@ Record in a fresh private window. Show the browser address bar throughout.
 > Superstar only publishes content the user writes, only to accounts the user connected, and stores access
 > tokens encrypted. Users can disconnect any account at any time from the Channels page.
 
-## Status (30 November 2026)
+## Status (30 November 2026): submitted, review in progress
+
+Submitted on 30 November 2026 with all 10 permissions. Meta reviews most submissions within 20 days. Reviewer login:
+meta-reviewer@xolnet.in (owns its own workspace; credentials only in Meta's form). Screencast:
+`meta-app-review-compressed.mp4` (not in git). Keep the test post, comment and reply on the Xolnet Technologies Page and
+Instagram until the review is finished.
+
+### Before submitting (history)
 
 - Business verification of Xolnettechnologies (business 1611350220201529): **Verified**. The app is live.
 - Submission 2419499182187685 (not submitted yet):
