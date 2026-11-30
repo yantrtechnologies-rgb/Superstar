@@ -24,6 +24,16 @@ if [ -n "$EMAILENV" ]; then
     case "$key" in SES_REGION|EMAIL_FROM) sed -i "/^$key=/d" $ENVFILE; printf '%s\n' "$line" >> $ENVFILE;; esac
   done <<< "$EMAILENV"
 fi
+# Discord bot: the token sits alone in its own encrypted parameter (pasted by the operator in the AWS console), and the
+# workspace-to-channel allowlist (JSON, not secret) in a plain one. Single quotes keep the JSON intact for systemd.
+DISCORDTOKEN=$(aws ssm get-parameter --region $REGION --name /superstar/discord-token --with-decryption --query Parameter.Value --output text 2>/dev/null || true)
+DISCORDCHANNELS=$(aws ssm get-parameter --region $REGION --name /superstar/discord-channels --query Parameter.Value --output text 2>/dev/null || true)
+if [ -n "$DISCORDTOKEN" ] && [ -n "$DISCORDCHANNELS" ]; then
+  sed -i '/^DISCORD_BOT_TOKEN=/d; /^DISCORD_WORKSPACE_CHANNELS=/d' $ENVFILE
+  printf 'DISCORD_BOT_TOKEN=%s\n' "$(printf '%s' "$DISCORDTOKEN" | tr -d '[:space:]')" >> $ENVFILE
+  printf "DISCORD_WORKSPACE_CHANNELS='%s'\n" "$(printf '%s' "$DISCORDCHANNELS" | tr -d "'\n")" >> $ENVFILE
+fi
+unset DISCORDTOKEN
 
 # Redis for the public API's per-key rate limit. Listens on this machine only.
 if ! systemctl is-active --quiet redis6 && ! systemctl is-active --quiet valkey; then
