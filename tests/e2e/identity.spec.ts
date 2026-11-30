@@ -768,7 +768,7 @@ test('an owner can delete a workspace after typing its name', async ({ page }) =
   const danger = page.locator('#delete-workspace');
   await danger.getByLabel('Type the workspace name to confirm').fill('Wrong name');
   await danger.getByRole('button', { name: 'Delete this workspace' }).click();
-  await expect(page.getByRole('alert')).toContainText('did not match');
+  await expect(page.locator('#delete-workspace').getByRole('alert')).toContainText('did not match');
   await page.locator('#delete-workspace').getByLabel('Type the workspace name to confirm').fill('Short Lived Studio');
   await page.locator('#delete-workspace').getByRole('button', { name: 'Delete this workspace' }).click();
   await expect(page.getByText('The workspace and everything in it were deleted.')).toBeVisible();
