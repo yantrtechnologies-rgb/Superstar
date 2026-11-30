@@ -97,8 +97,8 @@ Record in a fresh private window. Show the browser address bar throughout.
 > Superstar is a social media scheduling tool. Businesses connect their own Facebook Pages and Instagram
 > professional accounts, then write and schedule posts that Superstar publishes for them.
 >
-> 1. Open https://citizen-reaction-abdomen.ngrok-free.dev/login and sign in with: [reviewer email] / [reviewer password].
->    If you see "The database is starting up", wait about 5 minutes; the page refreshes by itself.
+> 1. Open https://superstar.xolnet.in/login and sign in with the reviewer email and password given in the
+>    access code field (enter those only in that field of the form, never in this file).
 > 2. Go to Channels and click "Continue with Facebook for Pages". Log in with your Facebook test user and approve.
 >    Select a Page and save.
 > 3. Go to Posts → New post, write a message, select the Page, and click "Publish now". The post appears on the Page.
@@ -107,6 +107,18 @@ Record in a fresh private window. Show the browser address bar throughout.
 >
 > Superstar only publishes content the user writes, only to accounts the user connected, and stores access
 > tokens encrypted. Users can disconnect any account at any time from the Channels page.
+
+## Status (30 November 2026)
+
+- Business verification of Xolnettechnologies (business 1611350220201529): **Verified**. The app is live.
+- Submission 2419499182187685 (not submitted yet):
+  - **Verification, App settings, Data handling**: complete. Data handling answers: processor Amazon Web Services
+    (IT/cloud, Australia); responsible entity Xolnet Technologies, India; no national-security requests in the last
+    12 months; legal review of authority requests.
+  - **Allowed usage**: description and allowed-usage agreement saved for all 10 permissions (`public_profile` needs
+    nothing more). Every other permission still needs its **screencast** upload.
+  - **Reviewer instructions**: text saved (see above, plus Reels/Stories and Inbox steps). Still needs the reviewer
+    login in the access code field.
 
 ## After approval
 
