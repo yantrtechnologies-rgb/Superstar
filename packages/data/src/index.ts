@@ -2,6 +2,7 @@ export { prisma } from './client';
 export * from './workspaces';
 export * from './discord';
 export * from './discord-install';
+export { notifyApprovalNeeded, notifyPublishResult, notifyUsers, pushConfigured, registerPushDevice, unregisterPushDevice, type PushMessage } from './push';
 export { beginSlackConnection, completeSlackConnection, disconnectSlack, slackConfigured } from './slack';
 export { beginPinterestConnection, completePinterestConnection, disconnectPinterest, pinterestConfigured } from './pinterest';
 export { beginRedditConnection, completeRedditConnection, disconnectReddit, redditConfigured } from './reddit';

@@ -2,6 +2,9 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<!-- Push notifications (switch to production for App Store builds is automatic at export). -->
+	<key>aps-environment</key>
+	<string>development</string>
 	<!-- Universal Links: sign-in returns on superstar.xolnet.in open in the app
 	     (verified by https://superstar.xolnet.in/.well-known/apple-app-site-association). -->
 	<key>com.apple.developer.associated-domains</key>

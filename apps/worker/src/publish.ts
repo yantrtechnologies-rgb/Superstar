@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import {
-  createMetaAssetUrl, enqueuePublishedWebhooks, getProvider, prisma, readImage, readVideo, revisionFormats, revisionMediaIds, revisionOverrides,
+  createMetaAssetUrl, enqueuePublishedWebhooks, notifyPublishResult, getProvider, prisma, readImage, readVideo, revisionFormats, revisionMediaIds, revisionOverrides,
   revisionThread, validateProviderPost, AssetStorageError, ProviderConfigurationError, type PublishingImage, type PublishResult,
 } from '@cadencedesk/data';
 import type { Prisma } from '@cadencedesk/data';
@@ -129,6 +129,10 @@ export async function publishDestination(id: string): Promise<number | null> {
       data: { state: retryDelay !== null ? 'FAILED' : outcome.state, error: retryDelay !== null ? 'Provider rate limit.' : outcome.error, finishedAt: new Date() },
     });
   });
+  // The people who submitted or approved the post get a push notification on the mobile app (best effort).
+  if (!destination.parentId && (outcome.state === 'PUBLISHED' || outcome.state === 'FAILED')) {
+    void notifyPublishResult(destination.postId, destination.channel.name, outcome.state === 'PUBLISHED' ? 'published' : 'failed', outcome.error).catch(() => undefined);
+  }
   // The next occurrence of a repeating post is created after the result is saved, in its own transaction: when
   // several channels publish at once, only one creates it, and a collision can never undo a confirmed publication.
   if (outcome.state === 'PUBLISHED' && !destination.parentId) {

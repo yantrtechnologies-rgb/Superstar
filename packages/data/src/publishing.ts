@@ -1,4 +1,5 @@
 import { assertChannelCapacity } from './plans';
+import { notifyApprovalNeeded } from './push';
 import { Prisma, type PostState, type WorkspaceRole } from '@prisma/client';
 import { prisma } from './client';
 import { findNextPostingSlot } from './next-slot';
@@ -135,8 +136,10 @@ export async function savePost(
 export async function transitionPost(
   userId: string, slug: string, postId: string, revision: number, state: 'IN_REVIEW' | 'APPROVED', targets: string[] = [],
 ) {
-  return prisma.$transaction(async (tx) => {
+  let submittedIn: string | undefined;
+  await prisma.$transaction(async (tx) => {
     const { workspaceId, role } = await requireScope(tx, userId, slug);
+    if (state === 'IN_REVIEW') submittedIn = workspaceId;
     const approve = state === 'APPROVED';
     if (approve ? !canApprovePosts(role) : !canWritePosts(role)) {
       throw new WorkspaceAccessError('You cannot change this post status.');
@@ -171,6 +174,8 @@ export async function transitionPost(
       data: { workspaceId, actorId: userId, subjectId: postId, action: approve ? 'post.approved' : 'post.submitted' },
     });
   }, serializable);
+  // Reviewers get a push notification on the mobile app (best effort, after the change is saved).
+  if (submittedIn) void notifyApprovalNeeded(submittedIn, postId, userId).catch(() => undefined);
 }
 
 export async function scheduleApprovedPost(

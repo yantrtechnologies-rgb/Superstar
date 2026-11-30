@@ -53,5 +53,9 @@
 	<key>NSCameraUsageDescription</key>
 	<string>Superstar lets you take a photo or video to attach to a post.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Superstar records sound when you film a video to attach to a post.</string></dict>
+	<string>Superstar records sound when you film a video to attach to a post.</string>	<key>UIBackgroundModes</key>
+	<array>
+		<string>remote-notification</string>
+	</array>
+</dict>
 </plist>

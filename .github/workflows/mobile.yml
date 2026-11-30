@@ -4,12 +4,21 @@
 #
 # Android release signing (optional): repository secrets ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD,
 # ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD. Without them the AAB is unsigned (fine for checking the build).
+#
+# iOS to TestFlight without a Mac (optional): secrets APPLE_TEAM_ID, ASC_KEY_ID, ASC_ISSUER_ID and ASC_KEY_P8_BASE64 (an
+# App Store Connect API key with App Manager access, base64-encoded). Then the ios job signs the app in the cloud and
+# uploads it to App Store Connect when mobile/ changed, or every time you run the workflow by hand.
 name: Mobile apps
 
 on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      upload_ios:
+        description: Upload the iOS build to TestFlight
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -68,6 +77,8 @@ jobs:
         working-directory: mobile
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -81,3 +92,39 @@ jobs:
           xcodebuild -project App.xcodeproj -scheme App -configuration Debug -sdk iphonesimulator \
             -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO \
             CURRENT_PROJECT_VERSION=${{ github.run_number }} MARKETING_VERSION=1.0.${{ github.run_number }} build
+      - name: Decide whether to upload to TestFlight
+        id: upload
+        env:
+          KEY: ${{ secrets.ASC_KEY_P8_BASE64 }}
+          MANUAL: ${{ github.event_name == 'workflow_dispatch' && inputs.upload_ios }}
+        run: |
+          changed=$(git diff --name-only HEAD~1 HEAD -- . 2>/dev/null | head -1 || true)
+          if [ -n "$KEY" ] && { [ "$MANUAL" = "true" ] || [ -n "$changed" ]; }; then echo "run=true" >> "$GITHUB_OUTPUT"; fi
+      - name: Archive, sign and upload to App Store Connect (TestFlight)
+        if: steps.upload.outputs.run == 'true'
+        working-directory: mobile/ios/App
+        env:
+          TEAM: ${{ secrets.APPLE_TEAM_ID }}
+          KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ISSUER: ${{ secrets.ASC_ISSUER_ID }}
+          KEY: ${{ secrets.ASC_KEY_P8_BASE64 }}
+        run: |
+          KEYFILE="$RUNNER_TEMP/AuthKey_$KEY_ID.p8"
+          echo "$KEY" | base64 -d > "$KEYFILE"
+          AUTH="-allowProvisioningUpdates -authenticationKeyPath $KEYFILE -authenticationKeyID $KEY_ID -authenticationKeyIssuerID $ISSUER"
+          xcodebuild -project App.xcodeproj -scheme App -configuration Release -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/Superstar.xcarchive" DEVELOPMENT_TEAM="$TEAM" CODE_SIGN_STYLE=Automatic \
+            CURRENT_PROJECT_VERSION=${{ github.run_number }} MARKETING_VERSION=1.0.${{ github.run_number }} $AUTH archive
+          cat > "$RUNNER_TEMP/ExportOptions.plist" <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>upload</string>
+            <key>teamID</key><string>$TEAM</string>
+            <key>signingStyle</key><string>automatic</string>
+          </dict></plist>
+          PLIST
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/Superstar.xcarchive" -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" \
+            -exportPath "$RUNNER_TEMP/export" $AUTH
+          rm -f "$KEYFILE"

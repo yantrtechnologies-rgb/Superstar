@@ -34,17 +34,43 @@ build can be uploaded.
 6. Store listing: privacy policy https://superstar.xolnet.in/legal/privacy, account deletion
    https://superstar.xolnet.in/legal/data-deletion, Data safety form (email, name, user content; no data sold).
 
-## Apple App Store (one-time setup)
+## Apple App Store without a Mac (one-time setup)
 
-1. Apple Developer Program for the company (US$99/year; needs the D-U-N-S number).
-2. A Mac with Xcode (or a cloud Mac service) to sign and upload: `cd mobile && npm ci && npx cap sync ios && npx cap
-   open ios`, set the Team, then Product → Archive → Distribute.
-3. In the Apple Developer portal, enable **Associated Domains** for `in.xolnet.superstar`, then add the Team ID to
-   `/superstar/mobile-env` as a second line `APPLE_TEAM_ID=XXXXXXXXXX` and redeploy. Check
-   https://superstar.xolnet.in/.well-known/apple-app-site-association.
-4. Apple rejects apps that are "just a website" (guideline 4.2). Before submitting, plan at least one native feature
-   (push notifications when a post is published or needs approval is the usual one).
+GitHub's cloud Macs build, sign and upload the iOS app; you never need a Mac.
 
+1. Join the Apple Developer Program as the company (US$99/year; needs the D-U-N-S number) at
+   https://developer.apple.com/programs/enroll/.
+2. App Store Connect → Apps → **+** → New App: platform iOS, name **Superstar**, bundle ID `in.xolnet.superstar`
+   (register it first under Certificates, Identifiers & Profiles → Identifiers, with **Push Notifications** and
+   **Associated Domains** ticked), SKU `superstar-ios`.
+3. App Store Connect → Users and Access → Integrations → App Store Connect API → **Generate API Key** with the
+   **App Manager** role. Download the `.p8` file (only once) and note the Key ID and Issuer ID.
+4. Add GitHub repository secrets: `APPLE_TEAM_ID` (Membership page), `ASC_KEY_ID`, `ASC_ISSUER_ID`,
+   `ASC_KEY_P8_BASE64` (the .p8 file base64-encoded; in PowerShell:
+   `[Convert]::ToBase64String([IO.File]::ReadAllBytes("AuthKey_XXXX.p8")) | Set-Clipboard`).
+5. GitHub → Actions → Mobile apps → **Run workflow**. The ios job archives, signs and uploads to App Store Connect.
+   The build appears in **TestFlight** after Apple processes it (10–30 minutes); install TestFlight on an iPhone to test.
+6. Submit for review from App Store Connect (screenshots can be taken from TestFlight on any iPhone, or ask for
+   simulator screenshots from CI). After that, every push that changes `mobile/` uploads a new TestFlight build.
+7. Add the Team ID to `/superstar/mobile-env` as `APPLE_TEAM_ID=XXXXXXXXXX` (second line) and redeploy, so sign-ins
+   return to the app. Check https://superstar.xolnet.in/.well-known/apple-app-site-association.
+
+## Push notifications
+
+The app registers for push after sign-in and the server sends, through Firebase Cloud Messaging:
+- **Post waiting for your approval** to owners, admins and reviewers (not the person who submitted it);
+- **Posted on …** / **Couldn't post on …** to whoever submitted, approved or scheduled the post;
+- **Time to post on …** for reminder channels (WhatsApp, Facebook profile …), alongside the email.
+
+Tapping a notification opens the matching page in the app. Setup (one time):
+1. Firebase console (https://console.firebase.google.com) → project **Superstar** → add an Android app
+   (`in.xolnet.superstar`) and an iOS app (same bundle ID). Commit `google-services.json` to
+   `mobile/android/app/` and `GoogleService-Info.plist` to `mobile/ios/App/App/` (and add it to the App target).
+2. iOS only: Apple Developer → Keys → **+** → Apple Push Notifications service key; upload the .p8 in Firebase →
+   Project settings → Cloud Messaging → Apple app configuration.
+3. Firebase → Project settings → Service accounts → **Generate new private key**, then save it to AWS (never commit it):
+   `aws ssm put-parameter --profile superstar --region ap-southeast-2 --name /superstar/fcm-service-account --type
+   SecureString --overwrite --value file://C:\path\to\the-downloaded-key.json` and redeploy.
 ## How sign-ins work in the app
 
 Google, Facebook, LinkedIn and the others block sign-in inside in-app web views, so those pages open in the phone's

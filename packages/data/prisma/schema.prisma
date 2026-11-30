@@ -71,6 +71,7 @@ model User {
   accounts      Account[]
 
   @@map("users")
+  pushDevices PushDevice[]
 }
 
 /// Sign-in identities from OAuth providers (Sign in with Google). Provider tokens are not kept.
@@ -833,4 +834,17 @@ model DiscordGuildGrant {
 
   @@id([workspaceId, guildId])
   @@map("discord_guild_grants")
+}
+
+/// A Superstar mobile app install that receives push notifications (Firebase Cloud Messaging token).
+model PushDevice {
+  token      String   @id
+  userId     String   @db.Uuid @map("user_id")
+  platform   String
+  createdAt  DateTime @default(now()) @map("created_at")
+  lastSeenAt DateTime @default(now()) @map("last_seen_at")
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("push_devices")
 }

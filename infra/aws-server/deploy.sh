@@ -67,6 +67,14 @@ if [ -n "$MOBILEENV" ]; then
     case "$key" in ANDROID_APP_CERT_SHA256|APPLE_TEAM_ID) sed -i "/^$key=/d" $ENVFILE; printf '%s\n' "$line" >> $ENVFILE;; esac
   done <<< "$MOBILEENV"
 fi
+# Push notifications to the mobile apps: the Firebase service account JSON (encrypted, uploaded by the operator) is
+# stored base64-encoded in the settings file so it stays on one line.
+FCMSA=$(aws ssm get-parameter --region $REGION --name /superstar/fcm-service-account --with-decryption --query Parameter.Value --output text 2>/dev/null || true)
+if [ -n "$FCMSA" ]; then
+  sed -i '/^FCM_SERVICE_ACCOUNT_B64=/d' $ENVFILE
+  printf 'FCM_SERVICE_ACCOUNT_B64=%s\n' "$(printf '%s' "$FCMSA" | base64 -w0)" >> $ENVFILE
+fi
+unset FCMSA
 # Google Business Profile shows only after Google approves API access: set /superstar/google-business-enabled to true.
 GBP=$(aws ssm get-parameter --region $REGION --name /superstar/google-business-enabled --query Parameter.Value --output text 2>/dev/null || true)
 if [ "$GBP" = "true" ]; then sed -i '/^GOOGLE_BUSINESS_ENABLED=/d' $ENVFILE; echo 'GOOGLE_BUSINESS_ENABLED=true' >> $ENVFILE; fi
