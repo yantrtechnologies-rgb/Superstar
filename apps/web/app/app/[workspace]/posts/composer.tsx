@@ -1,8 +1,26 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useMemo, useState, useTransition } from 'react';
+import { useEffect, useMemo, useState, useTransition } from 'react';
+import { haptic, isNativeApp, nativePhoto } from '../../../../lib/native';
 import { saveComposerAction, saveSetAction, uploadMediaAction } from './composer-actions';
+
+/** In the Android/iOS app: take a photo or pick one with the phone's own camera and photo picker. */
+function NativePhotoButtons({ onPhoto }: { onPhoto: (file: File) => void }) {
+  const [native, setNative] = useState(false);
+  useEffect(() => setNative(isNativeApp()), []);
+  if (!native) return null;
+  const pick = async (source: 'CAMERA' | 'PHOTOS') => {
+    const file = await nativePhoto(source);
+    if (file) { haptic(); onPhoto(file); }
+  };
+  return (
+    <>
+      <button type="button" className="btn" onClick={() => void pick('CAMERA')}>Take photo</button>
+      <button type="button" className="btn" onClick={() => void pick('PHOTOS')}>Photo library</button>
+    </>
+  );
+}
 
 export type ProviderInfo = {
   name: string; textLimit: number; imageCaptionLimit: number | null; maxImages: number; thread: boolean; splitsLongText?: boolean;
@@ -249,6 +267,7 @@ export function Composer({ workspace, channels, groups, providers, media: initia
             <h2 id="media-heading">Media</h2>
             <div className="composer-inline">
               <button type="button" className="btn" onClick={() => setPicking((open) => !open)}>{picking ? 'Close library' : 'Add from library'}</button>
+              <NativePhotoButtons onPhoto={(file) => start(() => upload(file))} />
               <label className="btn">
                 Upload
                 <input type="file" accept="image/png,image/jpeg,video/mp4" hidden onChange={(event) => { const file = event.target.files?.[0]; if (file) start(() => upload(file)); event.target.value = ''; }} />

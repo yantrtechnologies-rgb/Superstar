@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
+import { appLockEnabled, haptic, verifyBiometric } from '../lib/native';
 
 type Listener = { remove: () => void };
 type Plugin = { addListener: (event: string, handler: (data: never) => void) => Promise<Listener> | Listener };
@@ -14,7 +15,13 @@ type CapacitorWindow = Window & {
   Capacitor?: {
     isNativePlatform?: () => boolean;
     getPlatform?: () => string;
-    Plugins?: { App?: CapacitorApp; FirebaseMessaging?: FirebaseMessaging };
+    Plugins?: {
+      App?: CapacitorApp; FirebaseMessaging?: FirebaseMessaging; Badge?: { clear: () => Promise<void> };
+      AppShortcuts?: {
+        set: (options: { shortcuts: { id: string; title: string; description?: string }[] }) => Promise<void>;
+        addListener: (event: 'click', handler: (data: { shortcutId: string }) => void) => Promise<Listener> | Listener;
+      };
+    };
   };
 };
 
@@ -46,6 +53,7 @@ async function registerToken(token: string, platform: string) {
  * - tapping a notification opens the page it is about.
  */
 export function AppBridge() {
+  const [locked, setLocked] = useState(false);
   useEffect(() => {
     const capacitor = (window as CapacitorWindow).Capacitor;
     if (!capacitor?.isNativePlatform?.()) return;
@@ -85,7 +93,47 @@ export function AppBridge() {
         } catch { /* push not set up in this build */ }
       })();
     }
-    return () => { disposed = true; listeners.forEach((listener) => listener.remove()); };
+    // Home-screen quick actions (long-press the app icon) for the workspace used last.
+    const workspace = window.location.pathname.match(/^\/app\/([a-z0-9-]{1,64})(\/|$)/)?.[1];
+    if (workspace) localStorage.setItem('superstar-last-workspace', workspace);
+    const shortcuts = capacitor.Plugins?.AppShortcuts;
+    if (shortcuts) {
+      void shortcuts.set({ shortcuts: [
+        { id: 'new-post', title: 'New post', description: 'Write and schedule a post' },
+        { id: 'approvals', title: 'Approvals', description: 'Posts waiting for review' },
+        { id: 'calendar', title: 'Calendar', description: 'Your publishing calendar' },
+      ] }).catch(() => undefined);
+      keep(shortcuts.addListener('click', ({ shortcutId }) => {
+        const slug = localStorage.getItem('superstar-last-workspace');
+        const page = { 'new-post': '/posts/new', approvals: '/posts', calendar: '/calendar' }[shortcutId];
+        window.location.href = slug && page ? `/app/${slug}${page}` : '/app';
+      }));
+    }
+    // The icon badge counts posts waiting for approval; opening the app clears it.
+    void capacitor.Plugins?.Badge?.clear().catch(() => undefined);
+    // A light tap when a form is sent (approve, schedule, publish, save).
+    const onSubmit = () => haptic();
+    document.addEventListener('submit', onSubmit, true);
+    // App lock: ask for Face ID / fingerprint on open, and after a minute in the background.
+    let hiddenAt = 0;
+    if (appLockEnabled()) setLocked(true);
+    if (app) {
+      keep(app.addListener('appStateChange', (({ isActive }: { isActive: boolean }) => {
+        if (!isActive) hiddenAt = Date.now();
+        else if (appLockEnabled() && hiddenAt && Date.now() - hiddenAt > 60_000) setLocked(true);
+      }) as (data: never) => void));
+    }
+    return () => { disposed = true; document.removeEventListener('submit', onSubmit, true); listeners.forEach((listener) => listener.remove()); };
   }, []);
-  return null;
+  useEffect(() => {
+    if (!locked) return;
+    void verifyBiometric('Unlock Superstar').then((ok) => { if (ok) setLocked(false); });
+  }, [locked]);
+  if (!locked) return null;
+  return (
+    <div className="app-lock" role="dialog" aria-modal="true" aria-label="Superstar is locked">
+      <p className="app-lock-title">Superstar is locked</p>
+      <button type="button" className="primary" onClick={() => void verifyBiometric('Unlock Superstar').then((ok) => { if (ok) setLocked(false); })}>Unlock</button>
+    </div>
+  );
 }

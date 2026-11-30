@@ -11,6 +11,7 @@ import { MediaThumb, mediaTypes, PostMediaButtons, postMediaMessages } from '../
 import { ApprovePanel, ChannelPicker } from '../post-approve';
 import { postMediaJobs } from '@cadencedesk/data';
 import { cancelDestinationAction, duplicateAction } from './composer-actions';
+import { ShareButton } from './share-button';
 
 const messages: Record<string, string> = {
   saved: 'Post updated.',
@@ -204,6 +205,7 @@ export default async function Posts({ params, searchParams }: {
                       <span>{destination.channel.name} · {destination.state.toLowerCase()}{destination.parentId ? ` · thread item ${Math.max(1, destination.threadIndex)}` : ''}</span>
                       {destination.error && <p>{destination.error}</p>}
                       {destination.permalink && <a href={destination.permalink} target="_blank" rel="noreferrer">Open in {getProvider(destination.channel.provider)?.name ?? 'provider'}</a>}
+                      {destination.permalink && <ShareButton url={destination.permalink} title={`Our post on ${destination.channel.name}`} />}
                       {canWrite && !destination.parentId && destination.state === 'SCHEDULED' && roots.length > 1 && (
                         <form action={cancelDestinationAction}>
                           <input type="hidden" name="workspace" value={workspace} />

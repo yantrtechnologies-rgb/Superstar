@@ -71,6 +71,20 @@ Tapping a notification opens the matching page in the app. Setup (one time):
 3. Firebase → Project settings → Service accounts → **Generate new private key**, then save it to AWS (never commit it):
    `aws ssm put-parameter --profile superstar --region ap-southeast-2 --name /superstar/fcm-service-account --type
    SecureString --overwrite --value file://C:\path\to\the-downloaded-key.json` and redeploy.
+## Native features (for App Store guideline 4.2)
+
+Describe these in the App Review notes; they only exist in the app, not on the website:
+- **Push notifications** for approvals, published and failed posts, and reminders, with an **app icon badge**
+  showing how many posts wait for your approval.
+- **Camera and photo library** in the composer ("Take photo", "Photo library"), using the phone's camera and picker.
+- **Share sheet**: "Share" next to every published post sends its link through WhatsApp, Mail, Messages and so on.
+- **App lock** with Face ID / Touch ID / fingerprint (workspace list → App lock), asked on open and after a minute away.
+- **Home-screen quick actions**: long-press the icon for New post, Approvals and Calendar.
+- **Haptic feedback** when you approve, schedule or publish.
+
+Still to build (needs Xcode targets, so a Mac or a cloud Mac service): a share extension to send photos from other
+apps into Superstar, and a home-screen widget with today's schedule.
+
 ## How sign-ins work in the app
 
 Google, Facebook, LinkedIn and the others block sign-in inside in-app web views, so those pages open in the phone's

@@ -4,6 +4,7 @@ import { readChosenPlan } from '../../lib/chosen-plan';
 import { requireUser } from '../../lib/require-user';
 import { acceptInvitationAction, createWorkspaceAction, logoutAction, setPasswordAction } from './actions';
 import { SubmitButton } from '../login/submit-button';
+import { AppLockSetting } from './app-lock-setting';
 
 export const dynamic = 'force-dynamic';
 
@@ -91,6 +92,7 @@ export default async function WorkspaceDirectory({ searchParams }: { searchParam
           <button type="submit" className="primary">Create workspace</button>
         </form>
       </section>
+      <AppLockSetting />
       <section>
         <h2>{passwordSet ? 'Change password' : 'Set a password'}</h2>
         <form action={setPasswordAction} className="identity-form">

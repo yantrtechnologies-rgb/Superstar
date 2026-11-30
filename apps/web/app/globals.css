@@ -891,3 +891,8 @@ button[aria-busy='true'] { cursor: progress; opacity: .85; }
 }
 .app-main :is(input:not([type='checkbox'], [type='radio']), select, textarea) { background-color: #110f18; }
 .app-main .critter { opacity: .72; }
+
+/* Mobile app lock (Face ID / fingerprint) */
+.app-lock { position: fixed; inset: 0; z-index: 10000; display: grid; place-content: center; gap: 18px; justify-items: center;
+  background: #123d2e; color: #f6ead8; text-align: center; }
+.app-lock-title { font-size: 20px; font-weight: 700; margin: 0; }
