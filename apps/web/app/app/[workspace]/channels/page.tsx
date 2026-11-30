@@ -185,7 +185,8 @@ export default async function Channels({ params, searchParams }: {
             const configured = provider.kind === 'oauth' ? provider.configured()
               : Boolean(process.env[provider.tokenEnv] && process.env[provider.grantsEnv]);
             // Instagram Login needs its own Instagram app credentials, which Meta no longer issues to newer apps; hide it until set up.
-            if (id === 'instagram-direct' && !configured) return null;
+            // TikTok is hidden until its app is configured (it is unavailable in India for now).
+            if ((id === 'instagram-direct' || id === 'tiktok') && !configured) return null;
             if (id === 'discord' && (discordInstallConfigured() || process.env.DISCORD_BOT_TOKEN)) {
               return (
                 <section key={id} id="discord" className="provider-card">
