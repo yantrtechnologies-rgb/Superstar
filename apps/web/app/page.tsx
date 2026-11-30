@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { PublicFooter } from './public-footer';
 
 const connect = '/app?intent=channels';
 
@@ -35,7 +36,7 @@ export default function Home() {
         </nav>
 
         <section className="landing-hero">
-          <span className="eyebrow"><b>New</b> AI Studio drafts posts and visuals for you</span>
+          <a className="eyebrow" href="#new"><b>New</b> Client connect links, Reels and Stories</a>
           <h1>Plan, approve and publish <span className="gradient-text">every social post</span> from one calendar</h1>
           <p>Superstar brings your channels, your team and your clients into one workspace. Draft with AI, collect approvals, then schedule to every network at once.</p>
           <div className="landing-actions">
@@ -116,6 +117,28 @@ export default function Home() {
           </div>
         </section>
 
+        <section className="landing-section" id="new" aria-labelledby="new-title">
+          <h2 id="new-title">New for agencies and creators</h2>
+          <p className="section-lead">The jobs that used to need a phone call, a shared password or a second app.</p>
+          <div className="feature-grid">
+            <article className="feature-card tone-a">
+              <small>Client connect links</small>
+              <h3>Clients connect their own accounts</h3>
+              <p>Send a link. Your client signs in on Facebook, Instagram, LinkedIn, YouTube or X themselves, with no password sharing and no Superstar account, and the channel appears in your workspace.</p>
+            </article>
+            <article className="feature-card tone-b">
+              <small>Reels and Stories</small>
+              <h3>Post as a Reel or Story</h3>
+              <p>Publish videos as Facebook and Instagram Reels, post Stories, and mix photos and videos in one Instagram carousel.</p>
+            </article>
+            <article className="feature-card">
+              <small>Reminders</small>
+              <h3>Facebook profiles and Groups too</h3>
+              <p>Networks don&apos;t let apps post to personal profiles or Groups. Superstar emails the post with its media when it&apos;s due, so posting by hand takes a minute, and tracks it as done.</p>
+            </article>
+          </div>
+        </section>
+
         <section className="cta-band" aria-labelledby="cta-title">
           <h2 id="cta-title">Your next month of content starts here</h2>
           <p>Create a workspace, connect a channel and schedule your first post in minutes.</p>
@@ -125,13 +148,7 @@ export default function Home() {
           </div>
         </section>
 
-        <footer className="public-footer">
-          <Link href="/" className="wordmark">Superstar</Link>
-          <nav aria-label="Footer">
-            <Link href="/pricing">Pricing</Link><Link href={connect}>Connect channels</Link>
-            <Link href="/legal/privacy">Privacy</Link><Link href="/legal/terms">Terms</Link><Link href="/legal/data-deletion">Data deletion</Link>
-          </nav>
-        </footer>
+        <PublicFooter />
       </main>
     </div>
   );

@@ -3,6 +3,10 @@ const config = {
   outputFileTracingIncludes: {
     '/*': ['../../node_modules/.pnpm/@prisma+client*/node_modules/.prisma/client/**'],
   },
+  // Browsers and crawlers ask for /favicon.ico directly; the site icon is app/icon.png.
+  async redirects() {
+    return [{ source: '/favicon.ico', destination: '/icon.png', permanent: true }];
+  },
   async headers() {
     return [{
       // Brand images (app icons) may be fetched by other sites, e.g. developer consoles that take the app icon.

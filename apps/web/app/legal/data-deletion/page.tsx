@@ -1,7 +1,9 @@
 import Link from 'next/link';
+import { company } from '../../company';
+import { PublicFooter } from '../../public-footer';
 
 export const metadata = {
-  title: 'Data Deletion | Superstar',
+  title: 'Data Deletion',
   description: 'How to disconnect social channels and request deletion of Superstar account data.',
 };
 
@@ -24,7 +26,9 @@ export default function DataDeletion() {
           <li>We will verify ownership, confirm the scope of the request, and send a completion notice to the account email.</li>
         </ol>
         <p>Deletion removes active connection credentials, account information and workspace content associated with the verified request. Limited records may remain where required for security, fraud prevention, financial reporting or law, and encrypted backups expire on their normal retention cycle.</p>
+        <p>Requests are handled by {company.legalName}, {company.address}, usually within 30 days.</p>
       </article>
+      <PublicFooter />
     </main>
   );
 }

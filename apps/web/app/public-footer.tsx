@@ -1,0 +1,23 @@
+import Link from 'next/link';
+import { company } from './company';
+
+/** Footer for every public page: navigation, legal links and the operating company's registered details. */
+export function PublicFooter() {
+  return (
+    <footer className="public-footer">
+      <Link href="/" className="wordmark">Superstar</Link>
+      <nav aria-label="Footer">
+        <Link href="/pricing">Pricing</Link>
+        <Link href="/contact">Contact</Link>
+        <Link href="/legal/privacy">Privacy</Link>
+        <Link href="/legal/terms">Terms</Link>
+        <Link href="/legal/refunds">Refunds</Link>
+        <Link href="/legal/data-deletion">Data deletion</Link>
+      </nav>
+      <p className="public-footer-company">
+        © {new Date().getFullYear()} {company.legalName} · CIN {company.cin} · {company.address} ·{' '}
+        <a href={`mailto:${company.email}`}>{company.email}</a>
+      </p>
+    </footer>
+  );
+}

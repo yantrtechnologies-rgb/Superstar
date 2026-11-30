@@ -2,7 +2,7 @@ import { connectLinkMetaChoices, WorkspaceAccessError } from '@cadencedesk/data'
 import { redirect } from 'next/navigation';
 import { saveConnectLinkSelectionAction } from '../actions';
 
-export const metadata = { title: 'Choose accounts · Superstar', robots: { index: false, follow: false }, referrer: 'no-referrer' };
+export const metadata = { title: 'Choose accounts', robots: { index: false, follow: false }, referrer: 'no-referrer' };
 
 export default async function ConnectLinkSelection({ searchParams }: { searchParams: Promise<{ selection?: string; status?: string }> }) {
   const { selection = '', status } = await searchParams;

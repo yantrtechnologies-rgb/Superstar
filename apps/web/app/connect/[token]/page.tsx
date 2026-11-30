@@ -1,7 +1,7 @@
 import { connectLinkPreview } from '@cadencedesk/data';
 import { startConnectLinkAction } from '../actions';
 
-export const metadata = { title: 'Connect your account · Superstar', robots: { index: false, follow: false }, referrer: 'no-referrer' };
+export const metadata = { title: 'Connect your account', robots: { index: false, follow: false }, referrer: 'no-referrer' };
 
 export default async function ConnectLinkPage({ params, searchParams }: {
   params: Promise<{ token: string }>; searchParams: Promise<{ status?: string }>;

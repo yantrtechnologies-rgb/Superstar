@@ -2,7 +2,7 @@ import { getProvider, reviewPreview } from '@cadencedesk/data';
 import { notFound } from 'next/navigation';
 import { reviewResponseAction } from './actions';
 
-export const metadata = { title: 'Client review · Superstar', robots: { index: false, follow: false }, referrer: 'no-referrer' };
+export const metadata = { title: 'Client review', robots: { index: false, follow: false }, referrer: 'no-referrer' };
 
 export default async function ClientReview({ params, searchParams }: {
   params: Promise<{ token: string }>;

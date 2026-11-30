@@ -1,4 +1,4 @@
-export const metadata = { title: 'Connection · Superstar', robots: { index: false, follow: false }, referrer: 'no-referrer' };
+export const metadata = { title: 'Connection', robots: { index: false, follow: false }, referrer: 'no-referrer' };
 
 // Results of a connection a client made through an agency's connect link. Shows no workspace data.
 const results: Record<string, [string, string]> = {

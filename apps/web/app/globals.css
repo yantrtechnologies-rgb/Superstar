@@ -512,6 +512,8 @@ details > summary { cursor: pointer; color: var(--accent-text); font-weight: 600
 .landing { position: relative; isolation: isolate; }
 .landing-hero { display: grid; justify-items: center; gap: 1.5rem; padding-block: clamp(3rem, 9vw, 6.5rem) 2.5rem; text-align: center; }
 .eyebrow { display: inline-flex; align-items: center; gap: .5rem; padding: .35rem .85rem; border: 1px solid #ffffff26; border-radius: 999px; background: #ffffff0d; color: #e2dcf7; font-size: .82rem; font-weight: 600; }
+a.eyebrow { text-decoration: none; }
+a.eyebrow:hover { border-color: #ffffff4d; }
 .eyebrow b { padding: .1rem .5rem; border-radius: 999px; background: var(--gradient); color: #fff; font-size: .7rem; }
 .landing-hero h1 { max-width: 15ch; font-size: clamp(2.6rem, 7.5vw, 5.4rem); font-weight: 800; line-height: 1.02; letter-spacing: -.05em; }
 .gradient-text { background: linear-gradient(90deg, #a98bff, #e275ff); -webkit-background-clip: text; background-clip: text; color: transparent; }
@@ -561,6 +563,10 @@ details > summary { cursor: pointer; color: var(--accent-text); font-weight: 600
 .public-footer nav { display: flex; flex-wrap: wrap; gap: 1.25rem; }
 .public-footer a { text-decoration: none; }
 .public-footer a:hover { color: #fff; }
+.public-footer-company { flex-basis: 100%; margin: 0; font-size: .8rem; line-height: 1.6; }
+.legal-page .public-footer, .pricing-page .public-footer { margin-top: 2rem; }
+.contact-card { display: grid; gap: .35rem; padding: 1.25rem 1.5rem; border: 1px solid var(--line); border-radius: 14px; margin-block: 1.5rem; }
+.contact-card p { margin: 0; }
 
 /* Pricing */
 .pricing-page { padding-bottom: 4rem; }
