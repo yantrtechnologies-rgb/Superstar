@@ -4,12 +4,12 @@ import {
   acceptInvitation, createWorkspace, inviteMember, ownerInvitationRoles, PasswordLoginError, passwordSchema, setUserPassword,
   WorkspaceAccessError,
   PlanLimitError,
-  deleteWorkspace, WorkspaceDeletionError,
+  deleteWorkspace, WorkspaceDeletionError, unregisterPushDevice,
 } from '@cadencedesk/data';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { z } from 'zod';
-import { signOut } from '../../auth';
+import { auth, signOut } from '../../auth';
 import { chosenPlanCookie, readChosenPlan } from '../../lib/chosen-plan';
 import { emailConfig } from '../../lib/auth-config';
 import { deliverEmail } from '../../lib/mail';
@@ -108,6 +108,14 @@ export async function acceptInvitationAction(form: FormData) {
 }
 
 export async function logoutAction() {
+  // In the mobile app, stop this phone getting the signed-out person's notifications.
+  const store = await cookies();
+  const pushToken = store.get('superstar_push')?.value;
+  if (pushToken) {
+    const session = await auth().catch(() => null);
+    if (session?.user?.id) await unregisterPushDevice(session.user.id, decodeURIComponent(pushToken)).catch(() => undefined);
+    store.delete('superstar_push');
+  }
   await signOut({ redirectTo: '/' });
 }
 

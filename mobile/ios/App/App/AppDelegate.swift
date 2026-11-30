@@ -1,17 +1,9 @@
 import UIKit
 import Capacitor
-#if canImport(FirebaseCore)
-import FirebaseCore
-#endif
 
 class AppDelegate: NSObject, UIApplicationDelegate {
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
-        // Push notifications (Firebase Cloud Messaging). Skipped until GoogleService-Info.plist is in the app.
-        #if canImport(FirebaseCore)
-        if Bundle.main.path(forResource: "GoogleService-Info", ofType: "plist") != nil {
-            FirebaseApp.configure()
-        }
-        #endif
+        // Firebase (push notifications) is started by the @capacitor-firebase/messaging plugin itself.
         return true
     }
 

@@ -159,7 +159,7 @@ export const reminder: ReminderProviderAdapter = {
     const sent = await sendEmail({ to: found.reminderEmail, subject, text, html });
     if (sent === 'unavailable') return { kind: 'failed', error: 'Email is not set up on this server, so the reminder could not be sent.' };
     if (sent === 'failed') return { kind: 'retry', delayMs: 5 * 60_000 };
-    void notifyUsers([member.userId], { title: subject, body: content.replace(/\s+/g, ' ').slice(0, 140), url: page ?? undefined }).catch(() => undefined);
+    void notifyUsers([member.userId], { title: subject, body: 'Open Superstar to copy the text and media, then mark it posted.', url: page ?? undefined }).catch(() => undefined);
     return { kind: 'published', externalId: 'reminder-' + nonce, permalink: null };
   },
 };

@@ -97,12 +97,12 @@ export async function publishDestination(id: string): Promise<number | null> {
       : retryDelay !== null
         ? { state: 'SCHEDULED' as const, error: null, notBefore: new Date(Date.now() + retryDelay) }
         : { state: 'FAILED' as const, error: result.kind === 'retry' ? 'Provider rate limit retries exhausted.' : result.error };
-  await prisma.$transaction(async (tx) => {
+  const recorded = await prisma.$transaction(async (tx) => {
     const saved = await tx.destination.updateMany({
       where: { id, state: 'PUBLISHING', startedAt: destination.startedAt },
       data: outcome,
     });
-    if (!saved.count) return;
+    if (!saved.count) return false;
     if (outcome.state === 'PUBLISHED') {
       // Thread items publish one after another, each as a reply to the previous item after its own delay.
       const nextIndex = destination.parentId ? Math.max(1, destination.threadIndex) + 1 : 1;
@@ -128,10 +128,12 @@ export async function publishDestination(id: string): Promise<number | null> {
       where: { id: attempt.id },
       data: { state: retryDelay !== null ? 'FAILED' : outcome.state, error: retryDelay !== null ? 'Provider rate limit.' : outcome.error, finishedAt: new Date() },
     });
+    return true;
   });
   // The people who submitted or approved the post get a push notification on the mobile app (best effort).
-  if (!destination.parentId && (outcome.state === 'PUBLISHED' || outcome.state === 'FAILED')) {
-    void notifyPublishResult(destination.postId, destination.channel.name, outcome.state === 'PUBLISHED' ? 'published' : 'failed', outcome.error).catch(() => undefined);
+  // Only the attempt that recorded the result notifies; reminder channels already sent their own "time to post" alert.
+  if (recorded && !destination.parentId && destination.channel.provider !== 'reminder' && (outcome.state === 'PUBLISHED' || outcome.state === 'FAILED')) {
+    void notifyPublishResult(destination.postId, destination.channel.name, outcome.state === 'PUBLISHED' ? 'published' : 'failed').catch(() => undefined);
   }
   // The next occurrence of a repeating post is created after the result is saved, in its own transaction: when
   // several channels publish at once, only one creates it, and a collision can never undo a confirmed publication.

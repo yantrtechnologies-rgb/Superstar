@@ -1,5 +1,6 @@
 import { createSign } from 'node:crypto';
 import { prisma } from './client';
+import { canApprovePosts } from './publishing';
 
 /**
  * Push notifications to the Superstar Android and iOS apps through Firebase Cloud Messaging (HTTP v1).
@@ -44,9 +45,11 @@ async function accessToken(sa: ServiceAccount) {
   return cached.token;
 }
 
+/** The phone with this token now belongs to this user (the app re-sends it on every load; written only on change). */
 export async function registerPushDevice(userId: string, token: string, platform: string) {
-  if (!/^[\w:.-]{20,4096}$/.test(token)) throw new Error('Invalid push token');
   const kind = platform === 'ios' ? 'ios' : 'android';
+  const current = await prisma.pushDevice.findUnique({ where: { token }, select: { userId: true, lastSeenAt: true } });
+  if (current && current.userId === userId && current.lastSeenAt > new Date(Date.now() - 86_400_000)) return;
   await prisma.pushDevice.upsert({
     where: { token },
     create: { token, userId, platform: kind },
@@ -79,11 +82,15 @@ export async function notifyUsers(userIds: string[], message: PushMessage) {
           apns: { payload: { aps: { sound: 'default' } } },
         } }),
       }).catch(() => null);
-      // The app was uninstalled or the token rotated: forget it.
-      if (response && (response.status === 404 || response.status === 400)) {
-        const body = await response.json().catch(() => ({})) as { error?: { status?: string } };
-        if (response.status === 404 || body.error?.status === 'INVALID_ARGUMENT') await prisma.pushDevice.deleteMany({ where: { token } });
-      }
+      if (!response || response.ok) return;
+      // Forget the token only when FCM says the token itself is dead (app uninstalled, token rotated or invalid),
+      // never for other errors, which would otherwise wipe every device on a bad message.
+      const body = await response.json().catch(() => ({})) as { error?: { status?: string; message?: string; details?: { errorCode?: string }[] } };
+      const code = body.error?.details?.find((detail) => detail.errorCode)?.errorCode;
+      const deadToken = code === 'UNREGISTERED' || response.status === 404
+        || (code === 'INVALID_ARGUMENT' && /registration token/i.test(body.error?.message ?? ''));
+      if (deadToken) await prisma.pushDevice.deleteMany({ where: { token } });
+      else console.error(JSON.stringify({ event: 'push.rejected', status: response.status, code: code ?? body.error?.status }));
     }));
   } catch (error) {
     console.error(JSON.stringify({ event: 'push.send_failed', name: (error as Error)?.name, message: (error as Error)?.message?.slice(0, 200) }));
@@ -94,39 +101,35 @@ function link(path: string) {
   return process.env.APP_URL ? new URL(path, process.env.APP_URL).href : undefined;
 }
 
-function preview(text: string) {
-  const line = text.replace(/\s+/g, ' ').trim();
-  return line.length > 90 ? line.slice(0, 89) + '…' : line;
-}
-
 /** A post was sent for approval: tell everyone who can approve it, except the person who sent it. */
 export async function notifyApprovalNeeded(workspaceId: string, postId: string, actorId: string) {
-  const [workspace, revision] = await Promise.all([
-    prisma.workspace.findUnique({ where: { id: workspaceId }, select: { slug: true, name: true, memberships: { select: { userId: true, role: true } } } }),
-    prisma.postRevision.findFirst({ where: { postId }, orderBy: { number: 'desc' }, select: { content: true } }),
-  ]);
+  const workspace = await prisma.workspace.findUnique({
+    where: { id: workspaceId }, select: { slug: true, name: true, memberships: { select: { userId: true, role: true } } },
+  });
   if (!workspace) return;
-  const reviewers = workspace.memberships.filter((m) => ['OWNER', 'ADMIN', 'REVIEWER'].includes(m.role) && m.userId !== actorId).map((m) => m.userId);
+  const reviewers = workspace.memberships.filter((m) => canApprovePosts(m.role) && m.userId !== actorId).map((m) => m.userId);
+  // No post text on the lock screen: the details are behind sign-in.
   await notifyUsers(reviewers, {
-    title: `Post waiting for your approval · ${workspace.name}`,
-    body: preview(revision?.content ?? 'A new post is ready for review.'),
-    url: link(`/app/${workspace.slug}/posts`),
+    title: 'Post waiting for your approval',
+    body: `A post in ${workspace.name} needs your review.`,
+    url: link(`/app/${workspace.slug}/posts?post=${postId}`),
   });
 }
 
-/** A post went out (or failed) on a channel: tell whoever submitted or approved it. */
-export async function notifyPublishResult(postId: string, channelName: string, outcome: 'published' | 'failed', detail?: string | null) {
+/** A post went out (or failed) on a channel: tell whoever submitted, approved or scheduled it and is still a member. */
+export async function notifyPublishResult(postId: string, channelName: string, outcome: 'published' | 'failed') {
   const post = await prisma.post.findUnique({
     where: { id: postId },
-    select: { workspace: { select: { id: true, slug: true, name: true } }, revisions: { orderBy: { number: 'desc' }, take: 1, select: { content: true } } },
+    select: { workspace: { select: { id: true, slug: true, name: true, memberships: { select: { userId: true } } } } },
   });
   if (!post) return;
   const actors = await prisma.auditEvent.findMany({
     where: { workspaceId: post.workspace.id, subjectId: postId, action: { in: ['post.submitted', 'post.approved', 'post.scheduled'] }, actorId: { not: null } },
     select: { actorId: true },
   });
-  const text = preview(post.revisions[0]?.content ?? '');
-  await notifyUsers(actors.map((a) => a.actorId!), outcome === 'published'
-    ? { title: `Posted on ${channelName}`, body: text, url: link(`/app/${post.workspace.slug}/posts`) }
-    : { title: `Couldn't post on ${channelName}`, body: (detail ?? 'Open Superstar to see why and try again.').slice(0, 200), url: link(`/app/${post.workspace.slug}/posts`) });
+  const members = new Set(post.workspace.memberships.map((m) => m.userId));
+  const recipients = actors.map((a) => a.actorId!).filter((id) => members.has(id));
+  await notifyUsers(recipients, outcome === 'published'
+    ? { title: `Posted on ${channelName}`, body: `Your post in ${post.workspace.name} is live.`, url: link(`/app/${post.workspace.slug}/posts?post=${postId}`) }
+    : { title: `Couldn't post on ${channelName}`, body: `A post in ${post.workspace.name} needs attention. Open Superstar to see why.`, url: link(`/app/${post.workspace.slug}/posts?post=${postId}`) });
 }

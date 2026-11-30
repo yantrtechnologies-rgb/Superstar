@@ -76,14 +76,14 @@ jobs:
           if-no-files-found: error
 
   ios:
-    runs-on: macos-15
+    runs-on: macos-26
     defaults:
       run:
         working-directory: mobile
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 2
+          fetch-depth: 50
       - uses: actions/setup-node@v4
         with:
           node-version: 24
@@ -108,10 +108,24 @@ jobs:
         id: upload
         env:
           KEY: ${{ secrets.ASC_KEY_P8_BASE64 }}
-          MANUAL: ${{ github.event_name == 'workflow_dispatch' && inputs.upload_ios }}
+          EVENT: ${{ github.event_name }}
+          UPLOAD: ${{ inputs.upload_ios }}
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.sha }}
         run: |
-          changed=$(git diff --name-only HEAD~1 HEAD -- . 2>/dev/null | head -1 || true)
-          if [ -n "$KEY" ] && { [ "$MANUAL" = "true" ] || [ -n "$changed" ]; }; then echo "run=true" >> "$GITHUB_OUTPUT"; fi
+          [ -n "$KEY" ] || exit 0
+          if [ "$EVENT" = "workflow_dispatch" ]; then
+            # A manual run uploads exactly when the box is ticked.
+            if [ "$UPLOAD" = "true" ]; then echo "run=true" >> "$GITHUB_OUTPUT"; fi
+          else
+            # A push uploads when any commit in it changed mobile/ (the whole pushed range, not just the last commit).
+            git fetch --quiet --depth=50 origin "$AFTER" || true
+            if [ -z "$BEFORE" ] || [ "$BEFORE" = "0000000000000000000000000000000000000000" ] || ! git cat-file -e "$BEFORE" 2>/dev/null; then
+              echo "run=true" >> "$GITHUB_OUTPUT"
+            elif [ -n "$(git diff --name-only "$BEFORE" "$AFTER" -- . | head -1)" ]; then
+              echo "run=true" >> "$GITHUB_OUTPUT"
+            fi
+          fi
       - name: Archive, sign and upload to App Store Connect (TestFlight)
         if: steps.upload.outputs.run == 'true'
         working-directory: mobile/ios/App
