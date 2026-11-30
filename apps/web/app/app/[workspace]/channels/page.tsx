@@ -1,5 +1,5 @@
 import { metaConnectionAction } from './meta/actions';
-import { metaConfiguration, canManageTeam, connectLinkProviderName, connectLinkProviders, getProvider, linkedInPagesConfigured, listChannels, listConnectLinks, providerIds, providers, reminderNetwork, reminderNetworks, reminderRecipients } from '@cadencedesk/data';
+import { discordInstallConfigured, listDiscordChannelChoices, metaConfiguration, canManageTeam, connectLinkProviderName, connectLinkProviders, getProvider, linkedInPagesConfigured, listChannels, listConnectLinks, providerIds, providers, reminderNetwork, reminderNetworks, reminderRecipients } from '@cadencedesk/data';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getMembership, requireUser } from '../../../../lib/require-user';
@@ -32,6 +32,9 @@ const messages: Record<string, string> = {
   'link-unavailable': 'That connect link could not be created or changed. Check the network is configured, then try again.',
   'instagram-unavailable': 'Instagram sign-in was unsuccessful, so nothing was connected. Grant both requested permissions and try again.',
   'instagram-not-professional': 'That Instagram account is a personal account. Switch it to Business or Creator in the Instagram app (Settings → Account type and tools), then connect again.',
+  'discord-installed': 'Superstar bot added to your Discord server. Now choose the channel to post in below.',
+  'discord-canceled': 'Discord was canceled, so the bot was not added. You can try again whenever you are ready.',
+  'discord-unavailable': 'Discord did not confirm the server, so nothing was added. Try again, and pick a server where you are the owner or have Manage Server.',
   'reminder-added': 'Reminder channel added. Choose it when you schedule a post, and Superstar emails the post kit when it is due.',
   'reminder-removed': 'Reminder channel removed. Posts already sent stay on the Reminders page.',
   'reminder-invalid': 'Give the reminder channel a name and choose who gets the email.',
@@ -60,10 +63,11 @@ function AccountNote({ provider }: { provider: string }) {
 
 export default async function Channels({ params, searchParams }: {
   params: Promise<{ workspace: string }>;
-  searchParams: Promise<{ status?: string }>;
+  searchParams: Promise<{ status?: string; reason?: string }>;
 }) {
   const user = await requireUser();
-  const [{ workspace }, { status }] = await Promise.all([params, searchParams]);
+  const [{ workspace }, { status, reason: rawReason }] = await Promise.all([params, searchParams]);
+  const reason = typeof rawReason === 'string' ? rawReason.slice(0, 200) : '';
   const membership = await getMembership(user.id, workspace);
   if (!membership) notFound();
   const channels = await listChannels(user.id, workspace);
@@ -71,6 +75,7 @@ export default async function Channels({ params, searchParams }: {
   const linkProviders = canManage ? connectLinkProviders() : [];
   const links = canManage ? await listConnectLinks(user.id, workspace) : [];
   const recipients = canManage ? await reminderRecipients(user.id, workspace) : [];
+  const discordChoices = canManage ? await listDiscordChannelChoices(user.id, workspace) : { servers: 0, channels: [] };
   const marks: Record<string, string> = { facebook: 'f', instagram: 'ig', linkedin: 'in', youtube: '▶', x: 'X', telegram: 'tg', discord: 'dc', reminder: '⏰', 'instagram-direct': 'ig' };
   return (
     <>
@@ -81,7 +86,7 @@ export default async function Channels({ params, searchParams }: {
         </div>
         <Link className="btn" href={`/app/${workspace}/channels/organization`}>Channel groups and posting slots</Link>
       </header>
-      {status && Object.hasOwn(messages, status) && <p role="status">{messages[status]}</p>}
+      {status && Object.hasOwn(messages, status) && <p role="status">{messages[status]}{reason && ['provider', 'unavailable'].includes(status) ? ` ${reason}` : ''}</p>}
       {channels.length ? (
         <ul className="channel-grid">
           {channels.map((channel) => {
@@ -177,6 +182,52 @@ export default async function Channels({ params, searchParams }: {
               : Boolean(process.env[provider.tokenEnv] && process.env[provider.grantsEnv]);
             // Instagram Login needs its own Instagram app credentials, which Meta no longer issues to newer apps; hide it until set up.
             if (id === 'instagram-direct' && !configured) return null;
+            if (id === 'discord' && (discordInstallConfigured() || process.env.DISCORD_BOT_TOKEN)) {
+              return (
+                <section key={id} id="discord" className="provider-card">
+                  <h3><span className="channel-avatar" data-provider={id} aria-hidden="true">{marks[id]}</span>Connect Discord</h3>
+                  <p>
+                    1. Add the Superstar bot to your Discord server (you need to be its owner or have Manage Server).
+                    2. Choose the text channel Superstar should post in.
+                  </p>
+                  {discordInstallConfigured() && (
+                    <form action={startOAuthAction}>
+                      <input type="hidden" name="workspace" value={workspace} />
+                      <input type="hidden" name="provider" value="discord" />
+                      <button type="submit" className={discordChoices.servers ? 'btn' : 'primary'}>
+                        {discordChoices.servers ? 'Add Superstar to another Discord server' : 'Add Superstar to your Discord server'}
+                      </button>
+                    </form>
+                  )}
+                  {discordChoices.channels.length > 0 && (
+                    <form action={connectChannelAction} className="identity-form">
+                      <input type="hidden" name="workspace" value={workspace} />
+                      <input type="hidden" name="provider" value="discord" />
+                      <label htmlFor="channel-discord-pick">Channel to post in</label>
+                      <select id="channel-discord-pick" name="channel" required>
+                        {discordChoices.channels.map((channel) => (
+                          <option key={channel.id} value={channel.id}>#{channel.name} · {channel.server}</option>
+                        ))}
+                      </select>
+                      <button type="submit" className="primary">Connect channel</button>
+                    </form>
+                  )}
+                  {discordChoices.servers > 0 && discordChoices.channels.length === 0 && (
+                    <p className="muted-line">Every text channel the bot can see is already connected. To add a private channel, give the Superstar bot access to it in Discord, then reload this page.</p>
+                  )}
+                  <details>
+                    <summary>Enter a channel ID instead</summary>
+                    <form action={connectChannelAction} className="identity-form">
+                      <input type="hidden" name="workspace" value={workspace} />
+                      <input type="hidden" name="provider" value="discord" />
+                      <label htmlFor="channel-discord">Server text channel ID</label>
+                      <input id="channel-discord" name="channel" maxLength={60} required placeholder="e.g. 1576992040107905190" />
+                      <button type="submit" className="btn">Connect or refresh</button>
+                    </form>
+                  </details>
+                </section>
+              );
+            }
             return (
               <section key={id} className="provider-card">
                 <h3><span className="channel-avatar" data-provider={id} aria-hidden="true">{marks[id] ?? provider.name.slice(0, 1)}</span>Connect {provider.name}</h3>

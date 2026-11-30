@@ -1,6 +1,7 @@
 export { prisma } from './client';
 export * from './workspaces';
 export * from './discord';
+export * from './discord-install';
 export * from './publishing';
 export * from './assets';
 export * from './provider-contract';

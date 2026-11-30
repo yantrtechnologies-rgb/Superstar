@@ -39,6 +39,7 @@ model Workspace {
   tags Tag[]
   signatures Signature[]
   postSets PostSet[]
+  discordGuilds DiscordGuildGrant[]
 
   @@map("workspaces")
 }
@@ -820,4 +821,16 @@ model CreditPurchase {
 
   @@index([workspaceId, createdAt])
   @@map("credit_purchases")
+}
+/// A Discord server (guild) a workspace installed the Superstar bot in through Discord's authorization screen.
+/// The workspace may post to that server's channels.
+model DiscordGuildGrant {
+  workspaceId String    @db.Uuid @map("workspace_id")
+  guildId     String    @map("guild_id")
+  name        String
+  createdAt   DateTime  @default(now()) @map("created_at")
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@id([workspaceId, guildId])
+  @@map("discord_guild_grants")
 }

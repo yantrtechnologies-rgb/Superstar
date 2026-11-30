@@ -64,6 +64,8 @@ To run the identity browser test, configure `DATABASE_URL` for a dedicated test 
 
 ## Discord publishing
 
+Self-serve (recommended): set `DISCORD_BOT_TOKEN`, `DISCORD_CLIENT_ID` and `DISCORD_CLIENT_SECRET`, and register `<APP_URL>/api/connect/discord` as a redirect in the Discord app's OAuth2 settings. Workspace managers then click **Add Superstar to your Discord server** in Channels, authorize on Discord (server owners or Manage Server only), and pick a text channel. A workspace can post only to servers it installed the bot in. The static allowlist below still works alongside it.
+
 1. Create a Discord bot and install it in your test server. Grant View Channel and Send Messages in the test channel. Add Attach Files if you plan to publish images.
 2. Add `DISCORD_BOT_TOKEN` to the server environment. In `DISCORD_WORKSPACE_CHANNELS`, map a Superstar workspace slug to allowed Discord channel IDs. For example, `{"studio-ab12cd34":["123456789012345678"]}`.
 3. Create the configured object storage bucket before uploading images. The local Compose endpoint is `http://localhost:9000` from the host and `http://storage:9000` from the containers.

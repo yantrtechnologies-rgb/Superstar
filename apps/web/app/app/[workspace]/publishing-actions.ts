@@ -1,7 +1,7 @@
 'use server';
 
 import {
-  AssetStorageError, beginInstagramDirectConnection, disconnectInstagramDirect, beginLinkedInConnection, beginXConnection, beginYouTubeConnection, cancelPost, connectChannel,
+  AssetStorageError, beginDiscordInstall, beginInstagramDirectConnection, disconnectInstagramDirect, beginLinkedInConnection, beginXConnection, beginYouTubeConnection, cancelPost, connectChannel,
   disconnectLinkedIn, disconnectX, disconnectYouTube, ProviderConfigurationError, PostingSlotUnavailableError,
   approveForChannels, imageLimit, videoLimit, providerIds, providers, savePost, schedulePost,
   transitionPost, WorkspaceAccessError, PlanLimitError,
@@ -48,7 +48,9 @@ export async function connectChannelAction(form: FormData) {
     const provider = z.enum(providerIds).parse(form.get('provider'));
     const adapter = providers[provider];
     if (adapter.kind !== 'bot') throw new ProviderConfigurationError('Use the provider authorization flow.');
-    const channel = z.string().trim().regex(adapter.destinationPattern).parse(form.get('channel'));
+    // People often paste Discord's "server/channel" pair from the address bar; the channel is the last number.
+    const pasted = String(form.get('channel') ?? '').trim();
+    const channel = z.string().regex(adapter.destinationPattern).parse(provider === 'discord' ? pasted.split('/').filter(Boolean).at(-1) ?? '' : pasted);
     return connectChannel(actor, slug, provider, channel);
   });
 }
@@ -141,8 +143,9 @@ export async function disconnectLinkedInAction(form: FormData) {
 
 export async function startOAuthAction(form: FormData) {
   await run(form, 'channels', async (actor, slug) => {
-    const provider = z.enum(['linkedin', 'linkedin-pages', 'youtube', 'x', 'instagram-direct']).parse(form.get('provider'));
-    const destination = provider === 'linkedin' ? await beginLinkedInConnection(actor, slug)
+    const provider = z.enum(['linkedin', 'linkedin-pages', 'youtube', 'x', 'instagram-direct', 'discord']).parse(form.get('provider'));
+    const destination = provider === 'discord' ? await beginDiscordInstall(actor, slug)
+      : provider === 'linkedin' ? await beginLinkedInConnection(actor, slug)
       : provider === 'linkedin-pages' ? await beginLinkedInConnection(actor, slug, 'pages')
       : provider === 'youtube' ? await beginYouTubeConnection(actor, slug)
       : provider === 'instagram-direct' ? await beginInstagramDirectConnection(actor, slug) : await beginXConnection(actor, slug);

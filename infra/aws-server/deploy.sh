@@ -26,14 +26,25 @@ if [ -n "$EMAILENV" ]; then
 fi
 # Discord bot: the token sits alone in its own encrypted parameter (pasted by the operator in the AWS console), and the
 # workspace-to-channel allowlist (JSON, not secret) in a plain one. Single quotes keep the JSON intact for systemd.
+# Customers add the bot to their own servers through Discord's authorization screen, which needs the app's ID (plain)
+# and client secret (encrypted, pasted by the operator).
 DISCORDTOKEN=$(aws ssm get-parameter --region $REGION --name /superstar/discord-token --with-decryption --query Parameter.Value --output text 2>/dev/null || true)
 DISCORDCHANNELS=$(aws ssm get-parameter --region $REGION --name /superstar/discord-channels --query Parameter.Value --output text 2>/dev/null || true)
-if [ -n "$DISCORDTOKEN" ] && [ -n "$DISCORDCHANNELS" ]; then
-  sed -i '/^DISCORD_BOT_TOKEN=/d; /^DISCORD_WORKSPACE_CHANNELS=/d' $ENVFILE
+DISCORDSECRET=$(aws ssm get-parameter --region $REGION --name /superstar/discord-client-secret --with-decryption --query Parameter.Value --output text 2>/dev/null || true)
+DISCORDCLIENT=$(aws ssm get-parameter --region $REGION --name /superstar/discord-client-id --query Parameter.Value --output text 2>/dev/null || true)
+if [ -n "$DISCORDTOKEN" ]; then
+  sed -i '/^DISCORD_BOT_TOKEN=/d' $ENVFILE
   printf 'DISCORD_BOT_TOKEN=%s\n' "$(printf '%s' "$DISCORDTOKEN" | tr -d '[:space:]')" >> $ENVFILE
+fi
+if [ -n "$DISCORDCHANNELS" ]; then
+  sed -i '/^DISCORD_WORKSPACE_CHANNELS=/d' $ENVFILE
   printf "DISCORD_WORKSPACE_CHANNELS='%s'\n" "$(printf '%s' "$DISCORDCHANNELS" | tr -d "'\n")" >> $ENVFILE
 fi
-unset DISCORDTOKEN
+if [ -n "$DISCORDSECRET" ] && [ -n "$DISCORDCLIENT" ]; then
+  sed -i '/^DISCORD_CLIENT_SECRET=/d; /^DISCORD_CLIENT_ID=/d' $ENVFILE
+  printf 'DISCORD_CLIENT_ID=%s\nDISCORD_CLIENT_SECRET=%s\n' "$(printf '%s' "$DISCORDCLIENT" | tr -cd '0-9')" "$(printf '%s' "$DISCORDSECRET" | tr -d '[:space:]')" >> $ENVFILE
+fi
+unset DISCORDTOKEN DISCORDSECRET
 
 # Redis for the public API's per-key rate limit. Listens on this machine only.
 if ! systemctl is-active --quiet redis6 && ! systemctl is-active --quiet valkey; then
