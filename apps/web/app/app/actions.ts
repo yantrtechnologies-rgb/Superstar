@@ -4,6 +4,7 @@ import {
   acceptInvitation, createWorkspace, inviteMember, ownerInvitationRoles, PasswordLoginError, passwordSchema, setUserPassword,
   WorkspaceAccessError,
   PlanLimitError,
+  deleteWorkspace, WorkspaceDeletionError,
 } from '@cadencedesk/data';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
@@ -75,6 +76,20 @@ export async function inviteMemberAction(form: FormData) {
     redirect(`${settings}?status=email-failed`);
   }
   redirect(`${settings}?status=invited`);
+}
+
+export async function deleteWorkspaceAction(form: FormData) {
+  const user = await requireUser();
+  const slug = z.string().regex(/^[a-z0-9-]{1,64}$/).safeParse(form.get('slug'));
+  if (!slug.success) redirect('/app');
+  const typedName = String(form.get('confirmName') ?? '').slice(0, 200);
+  try {
+    await deleteWorkspace(user.id, slug.data, typedName);
+  } catch (error) {
+    if (error instanceof WorkspaceDeletionError) redirect(`/app/${slug.data}/settings?status=delete-${error.reason}#delete-workspace`);
+    throw error;
+  }
+  redirect('/app?status=workspace-deleted');
 }
 
 export async function acceptInvitationAction(form: FormData) {

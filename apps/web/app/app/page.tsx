@@ -17,6 +17,7 @@ const messages: Record<string, string> = {
   'password-weak': 'Use a password of at least 10 characters.',
   'password-mismatch': 'The two new passwords do not match.',
   'password-current': 'Your current password is incorrect.',
+  'workspace-deleted': 'The workspace and everything in it were deleted.',
 };
 
 export default async function WorkspaceDirectory({ searchParams }: { searchParams: Promise<{ status?: string; intent?: string }> }) {

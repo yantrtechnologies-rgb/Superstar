@@ -1,5 +1,5 @@
 import { createHash, createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
-import { GetObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
+import { DeleteObjectsCommand, GetObjectCommand, ListObjectsV2Command, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 
 export const imageLimit = 2 * 1024 * 1024;
@@ -89,6 +89,28 @@ async function uploadAsset(workspaceId: string, bytes: Uint8Array<ArrayBuffer>, 
     return { key, type, size: bytes.length, checksum: createHash('sha256').update(bytes).digest('hex') };
   } catch {
     throw new AssetStorageError('Object storage is unavailable. Check storage settings and bucket access.');
+  } finally {
+    client.destroy();
+  }
+}
+
+/** Removes every stored file of a deleted workspace (everything under workspaces/<id>/). Best effort: returns false on failure. */
+export async function deleteWorkspaceFiles(workspaceId: string) {
+  if (!assetStorageConfigured()) return true;
+  const { client, bucket } = storage();
+  const prefix = `workspaces/${workspaceId}/`;
+  try {
+    let token: string | undefined;
+    do {
+      const page = await client.send(new ListObjectsV2Command({ Bucket: bucket, Prefix: prefix, ContinuationToken: token }));
+      const keys = (page.Contents ?? []).map((item) => item.Key).filter((key): key is string => Boolean(key?.startsWith(prefix)));
+      if (keys.length) await client.send(new DeleteObjectsCommand({ Bucket: bucket, Delete: { Objects: keys.map((Key) => ({ Key })), Quiet: true } }));
+      token = page.IsTruncated ? page.NextContinuationToken : undefined;
+    } while (token);
+    return true;
+  } catch (error) {
+    console.error(JSON.stringify({ event: 'workspace.files_delete_failed', workspaceId, name: (error as Error)?.name }));
+    return false;
   } finally {
     client.destroy();
   }

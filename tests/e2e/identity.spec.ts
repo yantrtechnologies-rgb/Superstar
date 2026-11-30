@@ -760,3 +760,18 @@ test('Instagram Login connects a Business account without a Facebook Page',async
     await prisma.$disconnect();
   }
 });
+test('an owner can delete a workspace after typing its name', async ({ page }) => {
+  const owner = `deleter-${randomUUID()}@example.invalid`;
+  await signIn(page, owner);
+  const path = await createWorkspace(page, 'Short Lived Studio');
+  await page.goto(path + '/settings');
+  const danger = page.locator('#delete-workspace');
+  await danger.getByLabel('Type the workspace name to confirm').fill('Wrong name');
+  await danger.getByRole('button', { name: 'Delete this workspace' }).click();
+  await expect(page.getByRole('alert')).toContainText('did not match');
+  await page.locator('#delete-workspace').getByLabel('Type the workspace name to confirm').fill('Short Lived Studio');
+  await page.locator('#delete-workspace').getByRole('button', { name: 'Delete this workspace' }).click();
+  await expect(page.getByText('The workspace and everything in it were deleted.')).toBeVisible();
+  const gone = await page.goto(path);
+  expect(gone?.status()).toBe(404);
+});

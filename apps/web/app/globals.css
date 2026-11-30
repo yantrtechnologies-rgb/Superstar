@@ -104,6 +104,10 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 }
 .primary:hover, .workspace-shell button.primary:hover, .identity-shell button.primary:hover, .btn-primary:hover { background: var(--accent-hover); }
 .workspace-shell button:disabled, .identity-shell button:disabled { cursor: not-allowed; opacity: .55; }
+.workspace-shell button.danger { border-color: transparent; background: #c2334d; color: #fff; }
+.workspace-shell button.danger:hover { background: #a82a41; }
+.danger-zone { margin-top: 40px; padding: 20px; border: 1px solid #c2334d80; border-radius: 12px; }
+.danger-zone h2 { margin-top: 0; color: #ff8fa3; }
 .btn-pill { border-radius: 999px; padding: .7rem 1.25rem; }
 .btn-light { background: #fff; color: #0a0910; border-color: #fff; box-shadow: none; }
 .btn-light:hover { background: #ece8ff; }

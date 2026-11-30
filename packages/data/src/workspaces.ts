@@ -18,6 +18,7 @@ export function canInvite(role: WorkspaceRole, invitedRole: WorkspaceRole) {
 export { WorkspaceAccessError } from './errors';
 import { WorkspaceAccessError } from './errors';
 import { assertSeatCapacity } from './plans';
+import { deleteWorkspaceFiles } from './assets';
 
 export function findMembership(userId: string, slug: string) {
   return prisma.membership.findFirst({
@@ -45,6 +46,47 @@ export async function createWorkspace(userId: string, name: string, timeZone: st
       auditEvents: { create: { actorId: userId, action: 'workspace.created' } },
     },
   });
+}
+
+/** Why a workspace could not be deleted: not the owner, the typed name did not match, or a paid plan still renews. */
+export class WorkspaceDeletionError extends Error {
+  constructor(readonly reason: 'not-owner' | 'name-mismatch' | 'subscription-active') {
+    super(reason);
+  }
+}
+
+/**
+ * Permanently deletes a workspace and everything in it (posts, channels, media, members, keys, credits). Only an
+ * owner can do it, by typing the workspace name, and only once any paid plan has been cancelled so it stops renewing.
+ */
+export async function deleteWorkspace(userId: string, slug: string, typedName: string) {
+  const membership = await prisma.membership.findFirst({
+    where: { userId, workspace: { slug } },
+    select: {
+      role: true,
+      workspace: {
+        select: {
+          id: true, name: true,
+          razorpaySubscription: { select: { status: true, cancelAtCycleEnd: true } },
+          billingAccount: { select: { status: true, cancelAtPeriodEnd: true } },
+        },
+      },
+    },
+  });
+  if (!membership || membership.role !== 'OWNER') throw new WorkspaceDeletionError('not-owner');
+  const { workspace } = membership;
+  if (typedName.trim() !== workspace.name.trim()) throw new WorkspaceDeletionError('name-mismatch');
+  const rzp = workspace.razorpaySubscription;
+  const stripe = workspace.billingAccount;
+  if ((rzp && ['active', 'authenticated', 'pending'].includes(rzp.status) && !rzp.cancelAtCycleEnd)
+    || (stripe?.status && ['active', 'trialing', 'past_due'].includes(stripe.status) && !stripe.cancelAtPeriodEnd)) {
+    throw new WorkspaceDeletionError('subscription-active');
+  }
+  // Every table that belongs to a workspace cascades from it, so one delete removes it all.
+  await prisma.workspace.delete({ where: { id: workspace.id } });
+  console.info(JSON.stringify({ event: 'workspace.deleted', workspaceId: workspace.id, actorId: userId }));
+  await deleteWorkspaceFiles(workspace.id);
+  return workspace.name;
 }
 
 export function listInvitations(email: string) {

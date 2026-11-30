@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { canManageTeam, invitationRoles, listWorkspaceTeam, ownerInvitationRoles } from '@cadencedesk/data';
 import { notFound } from 'next/navigation';
 import { requireUser } from '../../../../lib/require-user';
-import { inviteMemberAction } from '../../actions';
+import { deleteWorkspaceAction, inviteMemberAction } from '../../actions';
 
 const messages: Record<string, string> = {
   invited: 'Invitation sent.',
@@ -10,6 +10,12 @@ const messages: Record<string, string> = {
   'email-failed': 'The invitation is active, but email delivery failed. Submit it again to retry.',
   'invitation-unavailable': 'Check your permissions and whether this person is already a member.',
   'seat-limit': 'Your plan has no free team member seats (pending invitations count too). Upgrade on the Billing page to invite more people.',
+};
+
+const deleteMessages: Record<string, string> = {
+  'delete-not-owner': 'Only a workspace owner can delete the workspace.',
+  'delete-name-mismatch': 'The name you typed did not match. Type the workspace name exactly to delete it.',
+  'delete-subscription-active': 'This workspace has a paid plan that still renews. Cancel it on the Billing page first, then delete the workspace.',
 };
 
 export default async function TeamSettings({ params, searchParams }: {
@@ -46,6 +52,23 @@ export default async function TeamSettings({ params, searchParams }: {
               ))}
             </select>
             <button className="primary" type="submit">Send invitation</button>
+          </form>
+        </section>
+      )}
+      {team.role === 'OWNER' && (
+        <section id="delete-workspace" className="danger-zone">
+          <h2>Delete workspace</h2>
+          <p>
+            This permanently deletes <strong>{team.workspace.name}</strong> for everyone: its posts and schedule, connected
+            channels, media, reminders, API keys, team and unused AI credits. It cannot be undone. Cancel any paid plan on
+            the Billing page first.
+          </p>
+          {status && Object.hasOwn(deleteMessages, status) && <p role="alert">{deleteMessages[status]}</p>}
+          <form action={deleteWorkspaceAction} className="identity-form">
+            <input type="hidden" name="slug" value={slug} />
+            <label htmlFor="confirmName">Type the workspace name to confirm</label>
+            <input id="confirmName" name="confirmName" type="text" maxLength={200} autoComplete="off" required placeholder={team.workspace.name} />
+            <button className="danger" type="submit">Delete this workspace</button>
           </form>
         </section>
       )}
