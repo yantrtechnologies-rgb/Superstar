@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { Prisma } from '@prisma/client';
-import { createTransport, type Transporter } from 'nodemailer';
 import { z } from 'zod';
 import { prisma } from './client';
+import { sendEmail } from './email';
 import { assertChannelCapacity } from './plans';
 import type { PublishResult, ReminderProviderAdapter } from './provider-contract';
 import { canManageTeam, WorkspaceAccessError } from './workspaces';
@@ -125,35 +125,8 @@ export async function confirmReminder(userId: string, slug: string, destinationI
   await prisma.auditEvent.create({ data: { workspaceId: membership.workspaceId, actorId: userId, subjectId: destinationId, action: 'reminder.confirmed' } });
 }
 
-let transport: Transporter | undefined;
-
 function escapeHtml(text: string) {
   return text.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
-}
-
-/** Sends with the same settings as sign-in email: SMTP when configured, otherwise Resend. */
-async function sendEmail(to: string, subject: string, text: string, html: string): Promise<'sent' | 'unavailable' | 'failed'> {
-  const { SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASSWORD, RESEND_API_KEY } = process.env;
-  const smtp = Boolean(SMTP_HOST && SMTP_USER && SMTP_PASSWORD);
-  const from = process.env.EMAIL_FROM || (smtp ? `Superstar <${SMTP_USER}>` : undefined);
-  if (!from || (!smtp && !RESEND_API_KEY)) return 'unavailable';
-  try {
-    if (SMTP_HOST && SMTP_USER && SMTP_PASSWORD) {
-      const port = Number(SMTP_PORT || 465);
-      transport ??= createTransport({ host: SMTP_HOST, port, secure: port === 465, auth: { user: SMTP_USER, pass: SMTP_PASSWORD.replace(/\s+/g, '') } });
-      await transport.sendMail({ from, to, subject, text, html });
-      return 'sent';
-    }
-    const response = await fetch(process.env.RESEND_API_URL || 'https://api.resend.com/emails', {
-      method: 'POST', signal: AbortSignal.timeout(15_000),
-      headers: { Authorization: `Bearer ${RESEND_API_KEY}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ from, to, subject, text, html }),
-    });
-    return response.ok ? 'sent' : 'failed';
-  } catch (error) {
-    console.error(JSON.stringify({ event: 'reminder.email_failed', code: (error as { code?: string }).code }));
-    return 'failed';
-  }
 }
 
 export const reminder: ReminderProviderAdapter = {
@@ -179,7 +152,7 @@ export const reminder: ReminderProviderAdapter = {
 <p>Post this text:</p><pre style="white-space:pre-wrap;font-family:inherit;background:#f6f5f0;padding:12px;border-radius:8px">${escapeHtml(content)}</pre>
 <p>${escapeHtml(media)}</p>${page ? `<p><a href="${escapeHtml(page)}" style="background:#acf0d3;color:#153c2f;padding:12px 18px;text-decoration:none;display:inline-block">Open the post kit</a></p>` : ''}
 <p style="color:#666;font-size:12px">${escapeHtml(network.name)} doesn't let apps post for you, so Superstar reminds you instead. Mark it as posted on the Reminders page.</p></div>`;
-    const sent = await sendEmail(found.reminderEmail, subject, text, html);
+    const sent = await sendEmail({ to: found.reminderEmail, subject, text, html });
     if (sent === 'unavailable') return { kind: 'failed', error: 'Email is not set up on this server, so the reminder could not be sent.' };
     if (sent === 'failed') return { kind: 'retry', delayMs: 5 * 60_000 };
     return { kind: 'published', externalId: 'reminder-' + nonce, permalink: null };

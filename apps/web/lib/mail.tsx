@@ -1,13 +1,10 @@
-import { createTransport, type Transporter } from 'nodemailer';
+import { sendEmail } from '@cadencedesk/data';
 import { Body, Button, Container, Head, Html, Preview, render, Text } from 'react-email';
-import { Resend } from 'resend';
 import { emailConfig } from './auth-config';
 
-let transport: Transporter | undefined;
-
+/** Sign-in links and invitations. Sent through Amazon SES, SMTP or Resend, whichever is configured (see sendEmail). */
 export async function deliverEmail(to: string, subject: string, heading: string, message: string, url: string, button: string) {
-  const config = emailConfig();
-  if (!config) throw new Error('Email delivery is unavailable');
+  if (!emailConfig()) throw new Error('Email delivery is unavailable');
   const text = `${heading}\n\n${message}\n\n${button}: ${url}`;
   const body = (
       <Html lang="en">
@@ -21,20 +18,14 @@ export async function deliverEmail(to: string, subject: string, heading: string,
             <Button href={url} style={{ backgroundColor: '#acf0d3', color: '#153c2f', padding: '12px 18px' }}>
               {button}
             </Button>
+            <Text style={{ color: '#6b6f6d', fontSize: '12px' }}>
+              Superstar by XOLNET TECHNOLOGIES PRIVATE LIMITED, Sambalpur, Odisha, India. You received this because someone
+              used this address on Superstar. If that wasn&apos;t you, you can ignore this email.
+            </Text>
           </Container>
         </Body>
       </Html>
   );
-  if (config.smtp) {
-    transport ??= createTransport(config.smtp);
-    try {
-      await transport.sendMail({ from: config.from, to, subject, text, html: await render(body) });
-    } catch (error) {
-      console.error(JSON.stringify({ event: 'email.smtp-failed', code: (error as { code?: string }).code, message: error instanceof Error ? error.message : String(error) }));
-      throw new Error('Email delivery was rejected');
-    }
-    return;
-  }
-  const { error } = await new Resend(config.apiKey).emails.send({ from: config.from, to, subject, text, react: body });
-  if (error) throw new Error('Email delivery was rejected');
+  const result = await sendEmail({ to, subject, text, html: await render(body) });
+  if (result !== 'sent') throw new Error('Email delivery was rejected');
 }

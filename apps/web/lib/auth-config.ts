@@ -7,10 +7,11 @@ export function smtpConfig() {
 }
 
 export function emailConfig() {
-  const { APP_URL, RESEND_API_KEY } = process.env;
+  const { APP_URL, RESEND_API_KEY, SES_REGION } = process.env;
   const smtp = smtpConfig();
   const EMAIL_FROM = process.env.EMAIL_FROM || (smtp ? `Superstar <${smtp.auth.user}>` : undefined);
-  if (!APP_URL || !EMAIL_FROM || (!RESEND_API_KEY && !smtp)) return null;
+  // Amazon SES (SES_REGION) sends with the server's own AWS role, so it needs no key here.
+  if (!APP_URL || !EMAIL_FROM || (!RESEND_API_KEY && !smtp && !SES_REGION)) return null;
   try {
     const url = new URL(APP_URL);
     if (url.protocol !== 'https:' && !(url.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(url.hostname))) {

@@ -15,6 +15,15 @@ for setting in 'REDIS_URL=redis://127.0.0.1:6379' 'API_PUBLIC_URL=https://supers
   key=${setting%%=*}
   if ! grep -q "^$key=." $ENVFILE; then sed -i "/^$key=/d" $ENVFILE; printf '\n%s\n' "$setting" >> $ENVFILE; fi
 done
+# Email settings that hold no secrets (for example SES_REGION and EMAIL_FROM for Amazon SES) live in their own
+# plain parameter, so they can change without touching the encrypted one. Its values win over the encrypted ones.
+EMAILENV=$(aws ssm get-parameter --region $REGION --name /superstar/email-env --query Parameter.Value --output text 2>/dev/null || true)
+if [ -n "$EMAILENV" ]; then
+  while IFS= read -r line; do
+    key=${line%%=*}
+    case "$key" in SES_REGION|EMAIL_FROM) sed -i "/^$key=/d" $ENVFILE; printf '%s\n' "$line" >> $ENVFILE;; esac
+  done <<< "$EMAILENV"
+fi
 
 # Redis for the public API's per-key rate limit. Listens on this machine only.
 if ! systemctl is-active --quiet redis6 && ! systemctl is-active --quiet valkey; then
