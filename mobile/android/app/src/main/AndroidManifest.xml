@@ -26,6 +26,7 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="https" android:host="superstar.xolnet.in" android:pathPrefix="/api/connect/" />
                 <data android:scheme="https" android:host="superstar.xolnet.in" android:pathPrefix="/api/auth/" />
+                <data android:scheme="https" android:host="superstar.xolnet.in" android:pathPrefix="/login/confirm" />
                 <data android:scheme="https" android:host="superstar.xolnet.in" android:pathPrefix="/app" />
                 <data android:scheme="https" android:host="superstar.xolnet.in" android:pathPrefix="/connect/" />
                 <data android:scheme="https" android:host="superstar.xolnet.in" android:pathPrefix="/review/" />

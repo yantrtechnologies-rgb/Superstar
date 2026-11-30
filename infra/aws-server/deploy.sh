@@ -164,6 +164,7 @@ WorkingDirectory=$DIR
 EnvironmentFile=$ENVFILE
 Environment=NODE_ENV=production API_LISTEN_HOST=127.0.0.1 PORT=$( [ $svc = api ] && echo 3001 || ([ $svc = web ] && echo 3000) || echo 3002 )
 ExecStart=$CMD
+SuccessExitStatus=143
 Restart=always
 RestartSec=5
 [Install]

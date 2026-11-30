@@ -40,7 +40,12 @@ export const { handlers, auth, signIn, signOut } = NextAuth(() => {
         maxAge: 15 * 60,
         async sendVerificationRequest({ identifier, url }) {
           const link = new URL(url);
-          const canonicalLink = new URL(link.pathname + link.search, config.url);
+          // Send people to a confirm page that only uses the one-time link when they press its button, so email
+          // scanners that open links to check them don't use it up first.
+          const provider = link.pathname.split('/').filter(Boolean).at(-1) ?? 'email';
+          const canonicalLink = new URL('/login/confirm', config.url);
+          canonicalLink.search = link.search;
+          canonicalLink.searchParams.set('provider', provider);
           await deliverEmail(
             identifier,
             'Confirm your email to sign in to Superstar',

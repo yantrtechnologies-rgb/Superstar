@@ -28,7 +28,12 @@ async function signIn(page: Page, email: string) {
   const message = await capturedMail(email, 'Confirm your email to sign in to Superstar');
   const link = message?.text.match(/https?:\/\/\S+/)?.[0];
   if (!link) throw new Error('Sign-in email has no callback URL');
+  // An email security scanner opens the link first; that must not use up the one-time sign-in.
+  expect((await page.request.get(link)).ok()).toBe(true);
   await page.goto(link);
+  // The email link opens a confirm page (so email scanners cannot use the one-time link up); press its button.
+  await expect(page.getByRole('heading', { name: 'Confirm sign-in' })).toBeVisible();
+  await page.getByRole('button', { name: 'Sign in to Superstar' }).click();
   await expect(page.getByRole('heading', { name: 'Your workspaces' })).toBeVisible();
 }
 
@@ -596,6 +601,9 @@ test('landing channel setup survives sign-in and opens Channels in a new workspa
   const link = message?.text.match(/https?:\/\/\S+/)?.[0];
   if (!link) throw new Error('Sign-in email has no callback URL');
   await page.goto(link);
+  // The email link opens a confirm page (so email scanners cannot use the one-time link up); press its button.
+  await expect(page.getByRole('heading', { name: 'Confirm sign-in' })).toBeVisible();
+  await page.getByRole('button', { name: 'Sign in to Superstar' }).click();
   await expect(page).toHaveURL('/app?intent=channels');
   await page.getByLabel('Workspace name').fill('Channel Setup Studio');
   await page.getByRole('button', { name: 'Create workspace' }).click();
