@@ -25,6 +25,25 @@ export function emailFrom() {
   return process.env.EMAIL_FROM || (transport === 'smtp' ? `Superstar <${process.env.SMTP_USER}>` : undefined);
 }
 
+const lastAlert = new Map<string, number>();
+
+/**
+ * Emails the Superstar operator about something only they can fix (for example the Gemini balance running out), at
+ * most once an hour per kind of problem. Goes to OPERATOR_ALERT_EMAIL, or else the mailbox the SMTP settings send from.
+ */
+export async function sendOperatorAlert(key: string, subject: string, text: string): Promise<EmailResult | 'skipped'> {
+  const to = process.env.OPERATOR_ALERT_EMAIL || process.env.SMTP_USER;
+  if (!to || !to.includes('@')) return 'skipped';
+  const now = Date.now();
+  if (now - (lastAlert.get(key) ?? 0) < 60 * 60_000) return 'skipped';
+  lastAlert.set(key, now);
+  const html = `<div style="font-family:Arial,sans-serif;color:#202623;max-width:560px"><p style="font-weight:bold">Superstar alert</p>`
+    + `<p style="font-size:18px;font-weight:bold">${subject.replace(/[&<>"']/g, '')}</p>`
+    + text.split('\n\n').map((part) => `<p>${part.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!)}</p>`).join('')
+    + '</div>';
+  return sendEmail({ to, subject: `[Superstar alert] ${subject}`, text, html });
+}
+
 let smtp: Transporter | undefined;
 let ses: SESv2Client | undefined;
 

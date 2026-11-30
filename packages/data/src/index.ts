@@ -21,7 +21,7 @@ export type { WebhookDeliveryState } from '@prisma/client';
 export * from './api-access';
 export * from './meta-connection';
 export * from './connect-links';
-export { emailFrom, emailTransport, sendEmail, type EmailMessage, type EmailResult } from './email';
+export { emailFrom, emailTransport, sendEmail, sendOperatorAlert, type EmailMessage, type EmailResult } from './email';
 export { beginInstagramDirectConnection, completeInstagramDirectConnection, disconnectInstagramDirect, instagramDirectConfigured } from './instagram-direct';
 export { addReminderChannel, confirmReminder, listReminders, reminderNetwork, reminderNetworks, reminderRecipients, removeReminderChannel, type ReminderNetwork } from './reminders';
 export * from './meta';

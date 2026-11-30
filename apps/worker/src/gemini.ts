@@ -1,3 +1,4 @@
+import { sendOperatorAlert } from '@cadencedesk/data';
 import { AiProviderError } from './openai';
 
 /**
@@ -36,6 +37,15 @@ async function interact(body: Record<string, unknown>, timeoutMs: number) {
     console.error(JSON.stringify({ event: 'gemini.request_failed', status: response.status, reason }));
     // Billing, quota and server problems are the operator's to fix; customers see a neutral message (credits are refunded).
     if (response.status === 402 || response.status === 429 || response.status >= 500) {
+      // An empty prepaid balance (402) or a spend cap (429 mentioning billing or spend) stops AI for every customer
+      // until the operator tops up, so tell them by email (at most once an hour).
+      if (response.status === 402 || (response.status === 429 && /billing|spend|credit|prepa|balance/i.test(reason ?? ''))) {
+        void sendOperatorAlert('gemini-billing', 'Gemini balance is empty: AI is paused for customers',
+          `Google Gemini refused an AI request with HTTP ${response.status}${reason ? ` ("${reason}")` : ''}.\n\n`
+          + 'Customers get their credits refunded and see "AI generation is temporarily unavailable" until this is fixed.\n\n'
+          + 'Top up or raise the spend cap at https://aistudio.google.com (Dashboard, Billing). Turning on auto-reload there stops this happening again.')
+          .catch(() => undefined);
+      }
       throw new AiProviderError('AI generation is temporarily unavailable. Your credits were refunded; please try again later.', providerRef);
     }
     throw new AiProviderError(response.status === 400 && reason
