@@ -193,7 +193,10 @@ superstar.xolnet.in {
     reverse_proxy 127.0.0.1:3001
   }
   handle {
-    reverse_proxy 127.0.0.1:3000
+    # X-Real-IP is the connecting address (the website uses it for rate limits); a visitor cannot set it.
+    reverse_proxy 127.0.0.1:3000 {
+      header_up X-Real-IP {remote_host}
+    }
   }
   header {
     Strict-Transport-Security "max-age=31536000"

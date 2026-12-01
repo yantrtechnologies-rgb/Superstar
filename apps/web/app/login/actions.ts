@@ -10,13 +10,13 @@ import { signIn } from '../../auth';
 import { passwordSignInConfigured, sessionCookie, signInConfigured } from '../../lib/auth-config';
 
 /**
- * The visitor's IP as Caddy reports it. Caddy replaces any X-Forwarded-For sent by the client with the real
- * address; without a proxy in front (local development and tests) there is none, and only per-address limits apply.
+ * The visitor's IP, from X-Real-IP, which Caddy sets to the connecting address (overwriting anything the visitor
+ * sends). X-Forwarded-For is not used: Next.js adds its own entry, which would put every visitor in one bucket.
+ * Without Caddy in front (local development, tests) there is no IP, and only the per-address limits apply.
  */
 async function clientIp() {
-  const forwarded = (await headers()).get('x-forwarded-for');
-  const ip = forwarded?.split(',').map((part) => part.trim()).filter(Boolean).at(-1);
-  return ip && ip.length <= 64 ? ip : null;
+  const ip = (await headers()).get('x-real-ip')?.trim();
+  return ip && ip.length <= 64 && /^[0-9a-fA-F:.]+$/.test(ip) ? ip : null;
 }
 
 export async function loginAction(form: FormData) {
