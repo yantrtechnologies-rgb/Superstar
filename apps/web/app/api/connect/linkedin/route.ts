@@ -1,3 +1,4 @@
+import { appBounce } from '../../../../lib/app-return';
 import { completeLinkedInConnection, PlanLimitError, ProviderConfigurationError, WorkspaceAccessError } from '@cadencedesk/data';
 import { linkResult, oauthActor } from '../../../../lib/oauth-actor';
 
@@ -9,6 +10,8 @@ function sendBack(path: string) {
 }
 
 export async function GET(request: Request) {
+  const bounce = await appBounce(request);
+  if (bounce) return bounce;
   const params = new URL(request.url).searchParams;
   const state = params.get('state');
   const actor = await oauthActor(state);

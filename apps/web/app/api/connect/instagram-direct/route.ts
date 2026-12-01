@@ -1,3 +1,4 @@
+import { appBounce } from '../../../../lib/app-return';
 import { completeInstagramDirectConnection, PlanLimitError, ProviderConfigurationError, WorkspaceAccessError } from '@cadencedesk/data';
 import { linkResult, oauthActor } from '../../../../lib/oauth-actor';
 
@@ -6,6 +7,8 @@ function sendBack(path: string) {
 }
 
 export async function GET(request: Request) {
+  const bounce = await appBounce(request);
+  if (bounce) return bounce;
   const params = new URL(request.url).searchParams;
   const actor = await oauthActor(params.get('state'));
   try {

@@ -1,3 +1,4 @@
+import { appBounce } from '../../../../lib/app-return';
 import { completeDiscordInstall, ProviderConfigurationError, WorkspaceAccessError } from '@cadencedesk/data';
 import { requireUser } from '../../../../lib/require-user';
 
@@ -7,6 +8,8 @@ function sendBack(path: string) {
 
 /** Where Discord sends the workspace manager back after they add the Superstar bot to a server. */
 export async function GET(request: Request) {
+  const bounce = await appBounce(request);
+  if (bounce) return bounce;
   const params = new URL(request.url).searchParams;
   const user = await requireUser();
   try {

@@ -1,7 +1,10 @@
+import { appBounce } from '../../../../lib/app-return';
 import { completeMetaConnection, PlanLimitError, ProviderConfigurationError, WorkspaceAccessError } from '@cadencedesk/data';
 import { linkResult, oauthActor } from '../../../../lib/oauth-actor';
 
 export async function GET(request: Request) {
+  const bounce = await appBounce(request);
+  if (bounce) return bounce;
   const query = new URL(request.url).searchParams;
   const actor = await oauthActor(query.get('state'));
   let location = actor.viaLink ? linkResult('invalid') : '/app?status=oauth-invalid';

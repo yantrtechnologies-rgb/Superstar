@@ -55,6 +55,9 @@ async function startBrowserSignIn(browser: { open: (options: { url: string }) =>
 /** The app's own link (in.xolnet.superstar://auth?code=...) that ends a browser sign-in. */
 function signInReturn(url: string | undefined) {
   if (!url?.startsWith('in.xolnet.superstar://auth')) return null;
+  // A network connection that finished in the browser: load its return address here, where the session is.
+  const connect = new URL(url).searchParams.get('connect');
+  if (connect) return /^\/api\/connect\/[a-z-]+\?/.test(connect) ? connect : null;
   const code = new URL(url).searchParams.get('code');
   const verifier = localStorage.getItem(verifierKey);
   if (!code || !verifier) return null;
@@ -88,9 +91,11 @@ export function AppBridge() {
     const keep = (value: Promise<Listener> | Listener) => {
       Promise.resolve(value).then((listener) => { if (disposed) listener.remove(); else listeners.push(listener); }).catch(() => undefined);
     };
+    let reloadTimer = 0;
     const open = (url: string | undefined) => {
       const exchange = signInReturn(url);
       if (exchange) {
+        window.clearTimeout(reloadTimer);
         void capacitor.Plugins?.Browser?.close().catch(() => undefined);
         window.location.href = exchange;
         return;
@@ -155,7 +160,11 @@ export function AppBridge() {
         if (appLockEnabled() && hiddenAt && Date.now() - hiddenAt > 60_000) setLocked(true);
         // That form never finishes inside this app, and the page runs one form action at a time, so it would
         // block every later button. Start the page afresh.
-        if (handedOff || document.querySelector('[aria-busy="true"]')) { handedOff = false; window.location.reload(); }
+        // Wait a moment first: when the other app returns with a link of ours, that link navigates instead.
+        if (handedOff || document.querySelector('[aria-busy="true"]')) {
+          handedOff = false;
+          reloadTimer = window.setTimeout(() => window.location.reload(), 1200);
+        }
       }) as (data: never) => void));
     }
     return () => {
