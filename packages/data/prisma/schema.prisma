@@ -848,3 +848,14 @@ model PushDevice {
   @@index([userId])
   @@map("push_devices")
 }
+
+/// Fixed-window counters for rate limits on unauthenticated actions (keys are hashed).
+model RateLimit {
+  key         String   @map("key")
+  windowStart DateTime @map("window_start")
+  count       Int      @default(1)
+
+  @@id([key, windowStart])
+  @@index([windowStart])
+  @@map("rate_limits")
+}

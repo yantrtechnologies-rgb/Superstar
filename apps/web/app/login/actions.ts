@@ -1,17 +1,29 @@
 'use server';
 
 import {
-  authenticatePassword, createPasswordSession, loginEmail, PasswordLoginError, passwordSchema, prisma, registerWithPassword,
+  allowPasswordAttempt, allowSignInEmail, authenticatePassword, createPasswordSession, loginEmail, PasswordLoginError, passwordSchema, prisma, registerWithPassword,
 } from '@cadencedesk/data';
 import { AuthError } from 'next-auth';
-import { cookies } from 'next/headers';
+import { cookies, headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { signIn } from '../../auth';
 import { passwordSignInConfigured, sessionCookie, signInConfigured } from '../../lib/auth-config';
 
+/**
+ * The visitor's IP as Caddy reports it. Caddy replaces any X-Forwarded-For sent by the client with the real
+ * address; without a proxy in front (local development and tests) there is none, and only per-address limits apply.
+ */
+async function clientIp() {
+  const forwarded = (await headers()).get('x-forwarded-for');
+  const ip = forwarded?.split(',').map((part) => part.trim()).filter(Boolean).at(-1);
+  return ip && ip.length <= 64 ? ip : null;
+}
+
 export async function loginAction(form: FormData) {
   const email = loginEmail.safeParse(form.get('email'));
   if (!email.success || !signInConfigured()) redirect('/login/error');
+  // Stop anyone using this form to flood an inbox or use up the email quota. The page looks the same either way.
+  if (!(await allowSignInEmail(email.data, await clientIp()))) redirect('/login/check-email');
   await endCurrentSession();
   try {
     await signIn('resend', { email: email.data, redirectTo: form.get('intent') === 'channels' ? '/app?intent=channels' : '/app' });
@@ -35,6 +47,8 @@ function destination(form: FormData) {
 
 export async function passwordLoginAction(form: FormData) {
   if (!passwordSignInConfigured()) redirect('/login?error=unavailable');
+  // Limit guessing per IP and per address+IP, so strangers cannot lock someone else out or try many passwords.
+  if (!(await allowPasswordAttempt(String(form.get('email') ?? ''), await clientIp()))) redirect('/login?error=locked');
   await endCurrentSession();
   let user: Awaited<ReturnType<typeof authenticatePassword>>;
   try {
@@ -53,6 +67,8 @@ export async function passwordLoginAction(form: FormData) {
 
 /** Emails a one-time link that confirms the address (Auth.js sets emailVerified) and signs the user in. */
 async function sendConfirmation(email: string, form: FormData) {
+  // Same email limits as sign-in links; skipping a confirmation email changes nothing the visitor can see.
+  if (!(await allowSignInEmail(email, await clientIp()))) return;
   try {
     await signIn('resend', { email, redirectTo: destination(form) });
   } catch (error) {

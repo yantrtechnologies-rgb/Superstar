@@ -788,3 +788,18 @@ test('an owner can delete a workspace after typing its name', async ({ page }) =
   const gone = await page.goto(path);
   expect(gone?.status()).toBe(404);
 });
+
+test('sign-in emails to one address are rate limited without revealing it', async ({ page }) => {
+  const email = `flood-${randomUUID()}@example.invalid`;
+  for (let attempt = 0; attempt < 7; attempt += 1) {
+    await page.goto('/login');
+    await page.locator('#email').fill(email);
+    await page.getByRole('button', { name: 'Send sign-in link' }).click();
+    await expect(page.getByRole('heading', { name: 'Check your inbox' })).toBeVisible();
+  }
+  const mailFile = process.env.CADENCEDESK_E2E_MAIL_FILE;
+  if (!mailFile) throw new Error('Missing email capture file');
+  const sent = (await readFile(mailFile, 'utf8')).trim().split('\n')
+    .map((line) => JSON.parse(line) as CapturedEmail).filter((message) => [message.to].flat().includes(email));
+  expect(sent.length).toBe(5);
+});

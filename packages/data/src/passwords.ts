@@ -12,7 +12,8 @@ const N = 16384;
 const R = 8;
 const P = 1;
 const KEY_LENGTH = 64;
-const MAX_FAILURES = 5;
+// Account-wide backstop only; per-IP limits (rate-limit.ts) stop guessing, so strangers cannot easily lock someone out.
+const MAX_FAILURES = 20;
 const LOCK_MINUTES = 15;
 export const PASSWORD_SESSION_DAYS = 30;
 
@@ -42,7 +43,7 @@ export async function verifyPassword(password: string, stored: string) {
 // Spends the same scrypt work for unknown emails so response time does not reveal which accounts exist.
 const decoy = hashPassword(randomBytes(24).toString('base64url'));
 
-/** Checks an email and password. Locks the account for 15 minutes after 5 consecutive failures. */
+/** Checks an email and password. Locks the account for 15 minutes after 20 consecutive failures. */
 export async function authenticatePassword(rawEmail: string, password: string) {
   const email = loginEmail.safeParse(rawEmail);
   if (!email.success || typeof password !== 'string' || password.length > 200) throw new PasswordLoginError('Invalid email or password.');
