@@ -69,7 +69,7 @@ jobs:
           set -o pipefail
           if ! ./gradlew --no-daemon --stacktrace assembleDebug bundleRelease 2>&1 | tee "$RUNNER_TEMP/gradle.log"; then
             # Show why it failed as an annotation (readable without opening the full log).
-            grep -E "What went wrong|error:|Could not|Execution failed|Caused by|build\.gradle|\.gradle:|> |Where:|line [0-9]" "$RUNNER_TEMP/gradle.log" | grep -v "Run with\|Get more help" | head -60 | tr '\n' ' ' | sed 's/^/::error title=Android build::/'
+            grep -E "What went wrong|error:|Could not|Execution failed|Caused by|build\.gradle|\.gradle:|> |Where:|line [0-9]" "$RUNNER_TEMP/gradle.log" | grep -v "Run with\|Get more help\|> Task \|> Configure" | head -60 | tr '\n' ' ' | sed 's/^/::error title=Android build::/'
             echo
             exit 1
           fi
