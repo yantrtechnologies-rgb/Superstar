@@ -59,5 +59,16 @@
 	</array>
 	<key>NSFaceIDUsageDescription</key>
 	<string>Superstar uses Face ID to unlock the app when you turn on App lock.</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>in.xolnet.superstar</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>in.xolnet.superstar</string>
+			</array>
+		</dict>
+	</array>
 </dict>
 </plist>

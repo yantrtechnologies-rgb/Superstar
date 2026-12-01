@@ -34,6 +34,7 @@ export * from './meta';
 export * from './youtube';
 export * from './x';
 export * from './passwords';
+export { appLoginChallenge, createAppLoginCode, redeemAppLoginCode } from './app-login';
 export { allowPasswordAttempt, allowSignInEmail, consumeRateLimit } from './rate-limit';
 export * from './composer';
 export * from './plans';

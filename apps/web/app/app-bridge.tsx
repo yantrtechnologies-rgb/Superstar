@@ -18,6 +18,7 @@ type CapacitorWindow = Window & {
     getPlatform?: () => string;
     Plugins?: {
       App?: CapacitorApp; FirebaseMessaging?: FirebaseMessaging; Badge?: { clear: () => Promise<void> };
+      Browser?: { open: (options: { url: string }) => Promise<void>; close: () => Promise<void> };
       AppShortcuts?: {
         set: (options: { shortcuts: { id: string; title: string; description?: string }[] }) => Promise<void>;
         addListener: (event: 'click', handler: (data: { shortcutId: string }) => void) => Promise<Listener> | Listener;
@@ -35,6 +36,30 @@ function safeTarget(url: string | undefined) {
     const target = new URL(url);
     return target.origin === window.location.origin && allowedPaths.test(target.pathname) ? target.href : null;
   } catch { return null; }
+}
+
+const verifierKey = 'superstar-app-verifier';
+const base64url = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+
+/**
+ * Google refuses to sign in inside an app's web view, so the whole sign-in runs in the phone's browser and comes back
+ * as a one-time code on the app's own link scheme. The verifier never leaves the app; the browser sees only its hash.
+ */
+async function startBrowserSignIn(browser: { open: (options: { url: string }) => Promise<void> }) {
+  const verifier = base64url(crypto.getRandomValues(new Uint8Array(32)));
+  const challenge = base64url(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier))));
+  localStorage.setItem(verifierKey, verifier);
+  await browser.open({ url: `${window.location.origin}/login/app?challenge=${challenge}` });
+}
+
+/** The app's own link (in.xolnet.superstar://auth?code=...) that ends a browser sign-in. */
+function signInReturn(url: string | undefined) {
+  if (!url?.startsWith('in.xolnet.superstar://auth')) return null;
+  const code = new URL(url).searchParams.get('code');
+  const verifier = localStorage.getItem(verifierKey);
+  if (!code || !verifier) return null;
+  localStorage.removeItem(verifierKey);
+  return `/login/app/exchange?code=${encodeURIComponent(code)}&verifier=${encodeURIComponent(verifier)}`;
 }
 
 async function registerToken(token: string, platform: string) {
@@ -64,9 +89,26 @@ export function AppBridge() {
       Promise.resolve(value).then((listener) => { if (disposed) listener.remove(); else listeners.push(listener); }).catch(() => undefined);
     };
     const open = (url: string | undefined) => {
+      const exchange = signInReturn(url);
+      if (exchange) {
+        void capacitor.Plugins?.Browser?.close().catch(() => undefined);
+        window.location.href = exchange;
+        return;
+      }
       const target = safeTarget(url);
       if (target && target !== window.location.href) window.location.href = target;
     };
+    // "Sign in with Google" in the app: run it in the phone's browser instead of the form's normal action.
+    const onGoogle = (event: Event) => {
+      const browser = capacitor.Plugins?.Browser;
+      const form = event.target as HTMLFormElement | null;
+      if (!browser || !form?.classList?.contains('google-sign-in')) return;
+      event.preventDefault();
+      // Also skips the hand-off detector below: this return is handled by the app's own link, not a reload.
+      event.stopImmediatePropagation();
+      void startBrowserSignIn(browser).catch(() => undefined);
+    };
+    document.addEventListener('submit', onGoogle, true);
     const app = capacitor.Plugins?.App;
     if (app) {
       keep(app.addListener('appUrlOpen', (({ url }: { url: string }) => open(url)) as (data: never) => void));
@@ -116,7 +158,12 @@ export function AppBridge() {
         if (handedOff || document.querySelector('[aria-busy="true"]')) { handedOff = false; window.location.reload(); }
       }) as (data: never) => void));
     }
-    return () => { disposed = true; document.removeEventListener('submit', onSubmit, true); listeners.forEach((listener) => listener.remove()); };
+    return () => {
+      disposed = true;
+      document.removeEventListener('submit', onSubmit, true);
+      document.removeEventListener('submit', onGoogle, true);
+      listeners.forEach((listener) => listener.remove());
+    };
   }, []);
   // Push (and the quick-action workspace) start when the person reaches the app area, including after a sign-in
   // that moves there without a full page load.

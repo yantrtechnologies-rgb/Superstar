@@ -1,7 +1,7 @@
 'use server';
 
 import {
-  allowPasswordAttempt, allowSignInEmail, authenticatePassword, createPasswordSession, loginEmail, PasswordLoginError, passwordSchema, prisma, registerWithPassword,
+  allowPasswordAttempt, allowSignInEmail, appLoginChallenge, authenticatePassword, createPasswordSession, loginEmail, PasswordLoginError, passwordSchema, prisma, registerWithPassword,
 } from '@cadencedesk/data';
 import { AuthError } from 'next-auth';
 import { cookies, headers } from 'next/headers';
@@ -42,6 +42,9 @@ async function startSession(userId: string) {
 }
 
 function destination(form: FormData) {
+  // Sign-in started by the mobile app in the phone's browser ends on the page that hands the session to the app.
+  const challenge = String(form.get('challenge') ?? '');
+  if (form.get('intent') === 'app' && appLoginChallenge.test(challenge)) return '/login/app/done?challenge=' + challenge;
   return form.get('intent') === 'channels' ? '/app?intent=channels' : '/app';
 }
 
