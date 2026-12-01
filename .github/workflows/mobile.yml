@@ -66,7 +66,13 @@ jobs:
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           chmod +x gradlew
-          ./gradlew --no-daemon assembleDebug bundleRelease
+          set -o pipefail
+          if ! ./gradlew --no-daemon --stacktrace assembleDebug bundleRelease 2>&1 | tee "$RUNNER_TEMP/gradle.log"; then
+            # Show why it failed as an annotation (readable without opening the full log).
+            grep -E "What went wrong|error:|FAILURE|Could not|Execution failed|> " "$RUNNER_TEMP/gradle.log" | head -40 | tr '\n' ' ' | sed 's/^/::error title=Android build::/'
+            echo
+            exit 1
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: superstar-android-${{ github.run_number }}
@@ -76,7 +82,7 @@ jobs:
           if-no-files-found: error
 
   ios:
-    runs-on: macos-26
+    runs-on: macos-15-intel
     defaults:
       run:
         working-directory: mobile
@@ -89,6 +95,11 @@ jobs:
           node-version: 24
           cache: npm
           cache-dependency-path: mobile/package-lock.json
+      - name: Use Xcode 26 (App Store Connect requires the iOS 26 SDK)
+        run: |
+          XCODE=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1)
+          if [ -n "$XCODE" ]; then sudo xcode-select -s "$XCODE"; fi
+          xcodebuild -version
       - run: npm ci
       - run: npx cap sync ios
       - name: Build for the iOS Simulator (checks the project compiles; App Store builds need Apple signing)
