@@ -94,18 +94,26 @@ export function AppBridge() {
     // The icon badge counts posts waiting for approval; opening the app clears it.
     void capacitor.Plugins?.Badge?.clear().catch(() => undefined);
     // A light tap when a form is sent (approve, schedule, publish, save).
-    const onSubmit = () => haptic();
+    let lastSubmit = 0;
+    let handedOff = false;
+    const onSubmit = () => { lastSubmit = Date.now(); haptic(); };
     document.addEventListener('submit', onSubmit, true);
     // App lock: ask for Face ID / fingerprint on open, and after a minute in the background.
     let hiddenAt = 0;
     if (appLockEnabled()) setLocked(true);
     if (app) {
       keep(app.addListener('appStateChange', (({ isActive }: { isActive: boolean }) => {
-        if (!isActive) { hiddenAt = Date.now(); return; }
+        if (!isActive) {
+          hiddenAt = Date.now();
+          // Leaving the app right after sending a form means the form handed off to another app (Google sign-in,
+          // Connect a network), which opens in the browser.
+          handedOff = hiddenAt - lastSubmit < 8000;
+          return;
+        }
         if (appLockEnabled() && hiddenAt && Date.now() - hiddenAt > 60_000) setLocked(true);
-        // A button that sent you to another app (Google sign-in, Connect a network) never finishes inside this one,
-        // and the page runs one form action at a time, so it would block every later button. Start the page afresh.
-        if (document.querySelector('[aria-busy="true"]')) window.location.reload();
+        // That form never finishes inside this app, and the page runs one form action at a time, so it would
+        // block every later button. Start the page afresh.
+        if (handedOff || document.querySelector('[aria-busy="true"]')) { handedOff = false; window.location.reload(); }
       }) as (data: never) => void));
     }
     return () => { disposed = true; document.removeEventListener('submit', onSubmit, true); listeners.forEach((listener) => listener.remove()); };
