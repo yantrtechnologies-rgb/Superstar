@@ -1,5 +1,6 @@
 import { connectLinkActor } from '@cadencedesk/data';
 import { cookies } from 'next/headers';
+import { auth } from '../auth';
 import { sessionCookie } from './auth-config';
 
 /**
@@ -14,7 +15,8 @@ export async function appBounce(request: Request): Promise<Response | null> {
   const agent = request.headers.get('user-agent') ?? '';
   // A phone's real browser only: not a desktop, and not the app's own web view (that would loop).
   if (!/Android|iPhone|iPad|iPod/i.test(agent) || !/Safari\//.test(agent) || /; wv\)/.test(agent)) return null;
-  if ((await cookies()).get(sessionCookie().name)) return null;
+  // Signed in here already (a real session, not just a leftover cookie): finish in this browser.
+  if ((await cookies()).get(sessionCookie().name) && (await auth().catch(() => null))?.user?.id) return null;
   const url = new URL(request.url);
   // A client using an agency's connect link has no Superstar session by design.
   const state = url.searchParams.get('state');

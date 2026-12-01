@@ -18,7 +18,8 @@ export async function GET(request: Request) {
   const jar = await cookies();
   const token = jar.get(cookie.name)?.value;
   if (token) await prisma.session.deleteMany({ where: { sessionToken: token } });
-  jar.delete(cookie.name);
+  // A __Secure- cookie can only be cleared with the Secure flag, so set it expired rather than calling delete().
+  jar.set(cookie.name, '', { httpOnly: true, sameSite: 'lax', path: '/', secure: cookie.secure, maxAge: 0 });
   const link = `in.xolnet.superstar://auth?code=${code}`;
   const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Return to Superstar</title><meta name="robots" content="noindex">

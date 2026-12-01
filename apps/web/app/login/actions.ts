@@ -90,7 +90,8 @@ async function endCurrentSession() {
   const token = jar.get(cookie.name)?.value;
   if (!token) return;
   await prisma.session.deleteMany({ where: { sessionToken: token } });
-  jar.delete(cookie.name);
+  // A __Secure- cookie can only be cleared with the Secure flag.
+  jar.set(cookie.name, '', { httpOnly: true, sameSite: 'lax', path: '/', secure: cookie.secure, maxAge: 0 });
 }
 
 export async function googleSignInAction(form: FormData) {
