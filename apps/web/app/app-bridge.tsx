@@ -1,5 +1,6 @@
 'use client';
 
+import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { appLockEnabled, haptic, verifyBiometric } from '../lib/native';
 
@@ -75,27 +76,8 @@ export function AppBridge() {
         if (launch?.url && !sessionStorage.getItem(key)) { sessionStorage.setItem(key, '1'); open(launch.url); }
       }).catch(() => undefined);
     }
-    const messaging = capacitor.Plugins?.FirebaseMessaging;
-    // Push needs a signed-in user, so only register inside the app area (not on the sign-in pages).
-    if (messaging && window.location.pathname.startsWith('/app')) {
-      const platform = capacitor.getPlatform?.() === 'ios' ? 'ios' : 'android';
-      keep(messaging.addListener('notificationActionPerformed', (({ notification }: { notification?: { data?: { url?: string } } }) => {
-        open(notification?.data?.url);
-      }) as (data: never) => void));
-      void (async () => {
-        try {
-          let permission = await messaging.checkPermissions();
-          if (permission.receive === 'prompt' || permission.receive === 'prompt-with-rationale') permission = await messaging.requestPermissions();
-          if (disposed || permission.receive !== 'granted') return;
-          keep(messaging.addListener('tokenReceived', (({ token }: { token: string }) => { void registerToken(token, platform); }) as (data: never) => void));
-          const { token } = await messaging.getToken();
-          if (token && !disposed) await registerToken(token, platform);
-        } catch { /* push not set up in this build */ }
-      })();
-    }
     // Home-screen quick actions (long-press the app icon) for the workspace used last.
-    const workspace = window.location.pathname.match(/^\/app\/([a-z0-9-]{1,64})(\/|$)/)?.[1];
-    if (workspace) localStorage.setItem('superstar-last-workspace', workspace);
+
     const shortcuts = capacitor.Plugins?.AppShortcuts;
     if (shortcuts) {
       void shortcuts.set({ shortcuts: [
@@ -119,12 +101,54 @@ export function AppBridge() {
     if (appLockEnabled()) setLocked(true);
     if (app) {
       keep(app.addListener('appStateChange', (({ isActive }: { isActive: boolean }) => {
-        if (!isActive) hiddenAt = Date.now();
-        else if (appLockEnabled() && hiddenAt && Date.now() - hiddenAt > 60_000) setLocked(true);
+        if (!isActive) { hiddenAt = Date.now(); return; }
+        if (appLockEnabled() && hiddenAt && Date.now() - hiddenAt > 60_000) setLocked(true);
+        // A button that sent you to another app (Google sign-in, Connect a network) never finishes inside this one,
+        // and the page runs one form action at a time, so it would block every later button. Start the page afresh.
+        if (document.querySelector('[aria-busy="true"]')) window.location.reload();
       }) as (data: never) => void));
     }
     return () => { disposed = true; document.removeEventListener('submit', onSubmit, true); listeners.forEach((listener) => listener.remove()); };
   }, []);
+  // Push (and the quick-action workspace) start when the person reaches the app area, including after a sign-in
+  // that moves there without a full page load.
+  const pathname = usePathname();
+  const inApp = Boolean(pathname?.startsWith('/app'));
+  useEffect(() => {
+    const workspace = pathname?.match(/^\/app\/([a-z0-9-]{1,64})(\/|$)/)?.[1];
+    if (workspace) localStorage.setItem('superstar-last-workspace', workspace);
+  }, [pathname]);
+  useEffect(() => {
+    const capacitor = (window as CapacitorWindow).Capacitor;
+    if (!capacitor?.isNativePlatform?.() || !inApp) return;
+    let disposed = false;
+    const listeners: Listener[] = [];
+    const keep = (value: Promise<Listener> | Listener) => {
+      Promise.resolve(value).then((listener) => { if (disposed) listener.remove(); else listeners.push(listener); }).catch(() => undefined);
+    };
+    const open = (url: string | undefined) => {
+      const target = safeTarget(url);
+      if (target && target !== window.location.href) window.location.href = target;
+    };    const messaging = capacitor.Plugins?.FirebaseMessaging;
+    // Push needs a signed-in user, so only register inside the app area (not on the sign-in pages).
+    if (messaging) {
+      const platform = capacitor.getPlatform?.() === 'ios' ? 'ios' : 'android';
+      keep(messaging.addListener('notificationActionPerformed', (({ notification }: { notification?: { data?: { url?: string } } }) => {
+        open(notification?.data?.url);
+      }) as (data: never) => void));
+      void (async () => {
+        try {
+          let permission = await messaging.checkPermissions();
+          if (permission.receive === 'prompt' || permission.receive === 'prompt-with-rationale') permission = await messaging.requestPermissions();
+          if (disposed || permission.receive !== 'granted') return;
+          keep(messaging.addListener('tokenReceived', (({ token }: { token: string }) => { void registerToken(token, platform); }) as (data: never) => void));
+          const { token } = await messaging.getToken();
+          if (token && !disposed) await registerToken(token, platform);
+        } catch { /* push not set up in this build */ }
+      })();
+    }
+    return () => { disposed = true; listeners.forEach((listener) => listener.remove()); };
+  }, [inApp]);
   useEffect(() => {
     if (!locked) return;
     void verifyBiometric('Unlock Superstar').then((ok) => { if (ok) setLocked(false); });
