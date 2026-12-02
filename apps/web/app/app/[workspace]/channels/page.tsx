@@ -49,9 +49,10 @@ const messages: Record<string, string> = {
 };
 
 // How each network decides which account gets connected, so testers never connect someone else's account by accident.
-const accountNotes: Record<string, { text: string; signOut?: string }> = {
-  facebook: { text: 'Facebook asks for the password of the account signed in on this browser. If it shows someone else, choose "Not you?" or "Log in with another account". When Facebook lists your Pages, tick every Page you want (choose "Edit access" if it skips that step); you can connect several Pages at once. Personal profiles can\'t be connected: Facebook only lets apps post to Pages. For a profile or Group, add a reminder channel below instead. If Facebook says "Feature Unavailable", the Superstar owner needs to add you as a tester; come back here with your browser\'s Back button.' },
-  instagram: { text: 'Facebook asks for the password of the account signed in on this browser. If it shows someone else, choose "Not you?" or "Log in with another account". If Facebook says "Feature Unavailable", the Superstar owner needs to add you as a tester; come back here with your browser\'s Back button.' },
+const facebookSignOut = { signOut: 'https://www.facebook.com/logout.php', site: 'Facebook' };
+const accountNotes: Record<string, { text: string; signOut?: string; site?: string }> = {
+  facebook: { text: 'Facebook offers the profile already signed in on this browser ("Continue as ..."), even if you signed in to Superstar as someone else. If that is not the profile you want, choose "Not you?" or "Log in with another account" there, or log out of Facebook first with the link below. When Facebook lists your Pages, tick every Page you want (choose "Edit access" if it skips that step); you can connect several Pages at once. Personal profiles can\'t be connected: Facebook only lets apps post to Pages. For a profile or Group, add a reminder channel below instead. If Facebook says "Feature Unavailable", the Superstar owner needs to add you as a tester; come back here with your browser\'s Back button.', ...facebookSignOut },
+  instagram: { text: 'Facebook offers the profile already signed in on this browser ("Continue as ..."), even if you signed in to Superstar as someone else. If that is not the profile you want, choose "Not you?" or "Log in with another account" there, or log out of Facebook first with the link below. If Facebook says "Feature Unavailable", the Superstar owner needs to add you as a tester; come back here with your browser\'s Back button.', ...facebookSignOut },
   'instagram-direct': { text: 'Instagram always asks you to log in, so you can pick the right account. It must be a Business or Creator account (free to switch in the Instagram app); no Facebook Page is needed.' },
   youtube: { text: 'Google shows its account chooser. Pick your own account, or "Use another account".' },
   slack: { text: 'Slack asks which channel Superstar may post to. Each connection is one channel; connect again to add more. For a private channel, invite the Superstar app to it first.' },
@@ -65,7 +66,7 @@ function AccountNote({ provider }: { provider: string }) {
   return (
     <p className="account-note">
       {note.text}
-      {note.signOut && <> <a href={note.signOut} target="_blank" rel="noreferrer">Sign out of {provider === 'x' ? 'X' : 'LinkedIn'}</a>, then come back and connect.</>}
+      {note.signOut && <> <a href={note.signOut} target="_blank" rel="noreferrer">Sign out of {note.site ?? (provider === 'x' ? 'X' : 'LinkedIn')}</a>, then come back and connect.</>}
     </p>
   );
 }
