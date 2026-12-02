@@ -835,7 +835,13 @@ test('a reminder channel emails the post kit when due, and the post can be marke
   };
   try {
     await assert.rejects(addReminderChannel(owner.id, workspace.slug, { name: 'Outsider', network: 'facebook-profile', recipientId: crypto.randomUUID() }));
-    const channel = await addReminderChannel(owner.id, workspace.slug, { name: 'Reshma profile', network: 'facebook-profile', recipientId: owner.id });
+    const { channel, emailed } = await addReminderChannel(owner.id, workspace.slug, { name: 'Reshma profile', network: 'facebook-profile', recipientId: owner.id });
+    // Adding the channel emails the person it reminds, so the first reminder is no surprise.
+    assert.equal(emailed, 'sent');
+    assert.equal(emails.length, 1);
+    assert.equal(emails[0].to, owner.email);
+    assert.match(emails[0].subject, /^You will get posting reminders for Reshma profile \(Facebook profile\)/);
+    emails.length = 0;
     assert.equal(channel.provider, 'reminder');
     assert.match(channel.externalId, /^facebook-profile:/);
     const draft = await savePost(owner.id, workspace.slug, 'Diwali offer <b>today</b>\nVisit the clinic.');
