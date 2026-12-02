@@ -859,7 +859,8 @@ test('a reminder channel emails the post kit when due, and the post can be marke
     assert.match(emails[0].subject, /Reshma profile \(Facebook profile\)/);
     assert.match(emails[0].text, /Diwali offer <b>today<\/b>/);
     assert.ok(emails[0].html.includes('&lt;b&gt;today'), 'post text is escaped in the HTML email');
-    assert.ok(emails[0].html.includes(`https://superstar.example.invalid/app/${workspace.slug}/reminders`));
+    // The link opens under the reminded member's own account, whoever is signed in on that browser.
+    assert.ok(emails[0].text.includes(`https://superstar.example.invalid/login/for?user=${owner.id}&next=${encodeURIComponent(`/app/${workspace.slug}/reminders`)}`));
 
     const [reminder] = await listReminders(owner.id, workspace.slug);
     assert.equal(reminder.id, destination.id);

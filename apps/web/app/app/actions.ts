@@ -56,8 +56,9 @@ export async function inviteMemberAction(form: FormData) {
   const config = emailConfig();
   if (!config) redirect(`${settings}?status=email-unavailable`);
   let workspaceName;
+  let invitationId;
   try {
-    workspaceName = await inviteMember(user.id, slug, email, role);
+    ({ name: workspaceName, invitationId } = await inviteMember(user.id, slug, email, role));
   } catch (error) {
     if (error instanceof PlanLimitError) redirect(`${settings}?status=seat-limit`);
     if (error instanceof WorkspaceAccessError) redirect(`${settings}?status=invitation-unavailable`);
@@ -69,7 +70,8 @@ export async function inviteMemberAction(form: FormData) {
       'Superstar workspace invitation',
       `Join ${workspaceName}`,
       'Sign in with this email address and accept the invitation from your workspace list within seven days.',
-      new URL('/app', config.url).href,
+      // Lands on the invited person's own account, even where someone else is signed in on that browser.
+      new URL(`/login/for?invite=${invitationId}`, config.url).href,
       'Open Superstar',
     );
   } catch {
@@ -107,7 +109,12 @@ export async function acceptInvitationAction(form: FormData) {
   redirect(`/app/${workspace.slug}`);
 }
 
-export async function logoutAction() {
+/** Signs out so the person an emailed link was meant for can sign in instead. */
+export async function switchAccountAction() {
+  await logoutAction('/login');
+}
+
+export async function logoutAction(to?: unknown) {
   // In the mobile app, stop this phone getting the signed-out person's notifications.
   const store = await cookies();
   const pushToken = store.get('superstar_push')?.value;
@@ -116,7 +123,8 @@ export async function logoutAction() {
     if (session?.user?.id) await unregisterPushDevice(session.user.id, decodeURIComponent(pushToken)).catch(() => undefined);
     store.delete('superstar_push');
   }
-  await signOut({ redirectTo: '/' });
+  // Used as a form action too, where the argument is the form data: only the one known path counts.
+  await signOut({ redirectTo: to === '/login' ? '/login' : '/' });
 }
 
 export async function setPasswordAction(form: FormData) {

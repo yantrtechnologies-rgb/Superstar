@@ -740,6 +740,26 @@ test('a reminder channel can be added for a Facebook profile and shows on the Re
   await expect(page.getByRole('status')).toContainText('Reminder channel removed');
   await expect(page.locator('.channel-card', { hasText: 'Reshma Patel profile' })).toHaveCount(0);
 });
+test('an emailed link meant for someone else asks to switch accounts instead of opening under the signed-in one', async ({ page }) => {
+  const { prisma } = await import('../../packages/data/dist/index.js');
+  const other = await prisma.user.create({ data: { email: `linked-${randomUUID()}@example.invalid` } });
+  try {
+    const email = `signed-in-${randomUUID()}@example.invalid`;
+    await signIn(page, email);
+    await page.goto(`/login/for?user=${other.id}&next=${encodeURIComponent('/app/some-workspace/reminders')}`);
+    await expect(page.getByRole('heading', { name: 'This link is for another account' })).toBeVisible();
+    await expect(page.getByText(email).first()).toBeVisible();
+    await expect(page.getByText(other.email)).toHaveCount(0);
+    await page.getByRole('button', { name: /^Sign out and sign in as li/ }).click();
+    await expect(page.getByRole('heading', { name: 'Sign in', exact: true })).toBeVisible();
+    // Signed out for real: the app area now asks to sign in.
+    await page.goto('/app');
+    await expect(page).toHaveURL(/\/login/);
+  } finally {
+    await prisma.user.delete({ where: { id: other.id } });
+    await prisma.$disconnect();
+  }
+});
 test('Instagram Login connects a Business account without a Facebook Page',async ({ page }) => {
   const { prisma } = await import('../../packages/data/dist/index.js');
   const email = `instagram-direct-${randomUUID()}@example.invalid`;

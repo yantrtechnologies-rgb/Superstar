@@ -59,13 +59,22 @@ export async function addReminderChannel(userId: string, slug: string, input: { 
     await tx.auditEvent.create({ data: { workspaceId, actorId: userId, subjectId: created.id, action: 'channel.connected' } });
     return created;
   }, serializable);
-  return { channel, emailed: await sendReminderSetupEmail(slug, channel.name, network, channel.reminderEmail!) };
+  return { channel, emailed: await sendReminderSetupEmail(slug, channel.name, network, channel.reminderEmail!, recipientId) };
+}
+
+/**
+ * The Reminders page as linked from an email to one member. It goes through /login/for, so it opens under that
+ * member's account even where someone else is signed in on the browser.
+ */
+function remindersLink(slug: string, userId: string) {
+  if (!process.env.APP_URL) return null;
+  return new URL(`/login/for?user=${userId}&next=${encodeURIComponent(`/app/${slug}/reminders`)}`, process.env.APP_URL).href;
 }
 
 /** Tells the person a new reminder channel emails that they will get its reminders, so the first one is no surprise. */
-async function sendReminderSetupEmail(slug: string, name: string, network: ReminderNetwork, to: string) {
+async function sendReminderSetupEmail(slug: string, name: string, network: ReminderNetwork, to: string, userId: string) {
   const networkName = reminderNetworks[network].name;
-  const page = process.env.APP_URL ? new URL(`/app/${slug}/reminders`, process.env.APP_URL).href : null;
+  const page = remindersLink(slug, userId);
   const subject = `You will get posting reminders for ${name} (${networkName})`;
   const body = `A reminder channel for ${name} was added in Superstar, and its reminders come to this email address.`;
   const how = `${networkName} doesn't let apps post for you. When a post is due, Superstar emails you the text and media; you post it yourself, then mark it as posted on the Reminders page.`;
@@ -162,7 +171,7 @@ export const reminder: ReminderProviderAdapter = {
     const member = await prisma.membership.findFirst({ where: { workspaceId: found.workspaceId, user: { email: found.reminderEmail } } });
     if (!member) return { kind: 'failed', error: 'The person this channel reminds is no longer in the workspace. Add the channel again with a current member.' };
     const network = reminderNetwork(found.externalId);
-    const page = process.env.APP_URL ? new URL(`/app/${workspace}/reminders`, process.env.APP_URL).href : null;
+    const page = remindersLink(workspace, member.userId);
     const media = images?.length ? `${images.length} media file${images.length > 1 ? 's' : ''} to download on the Reminders page.` : 'No media.';
     const subject = `Time to post on ${found.name} (${network.name})`;
     const text = `${subject}\n\nPost this text:\n\n${content}\n\n${media}${page ? `\n\nOpen the post kit: ${page}` : ''}`;
@@ -174,7 +183,7 @@ export const reminder: ReminderProviderAdapter = {
     const sent = await sendEmail({ to: found.reminderEmail, subject, text, html });
     if (sent === 'unavailable') return { kind: 'failed', error: 'Email is not set up on this server, so the reminder could not be sent.' };
     if (sent === 'failed') return { kind: 'retry', delayMs: 5 * 60_000 };
-    void notifyUsers([member.userId], { title: subject, body: 'Open Superstar to copy the text and media, then mark it posted.', url: page ?? undefined }).catch(() => undefined);
+    void notifyUsers([member.userId], { title: subject, body: 'Open Superstar to copy the text and media, then mark it posted.', url: process.env.APP_URL ? new URL(`/app/${workspace}/reminders`, process.env.APP_URL).href : undefined }).catch(() => undefined);
     return { kind: 'published', externalId: 'reminder-' + nonce, permalink: null };
   },
 };

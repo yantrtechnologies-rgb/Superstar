@@ -138,7 +138,7 @@ export async function inviteMember(userId: string, slug: string, email: string, 
     await tx.auditEvent.create({
       data: { workspaceId: workspace.id, actorId: userId, action: 'invitation.sent', subjectId: invitation.id },
     });
-    return workspace.name;
+    return { name: workspace.name, invitationId: invitation.id };
   }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
 }
 
