@@ -726,7 +726,7 @@ test('a reminder channel can be added for a Facebook profile and shows on the Re
   await expect(card.getByLabel('Where it gets posted')).toHaveValue('facebook-profile');
   await card.getByLabel('Name').fill('Reshma Patel profile');
   await card.getByRole('button', { name: 'Add reminder channel' }).click();
-  await expect(page.getByRole('status')).toContainText('Reminder channel added');
+  await expect(page.getByRole('status')).toContainText('Reminder channel added, and a reminder setup email has been sent to the recipient');
   const channel = page.locator('.channel-card', { hasText: 'Reshma Patel profile' });
   await expect(channel).toContainText('Facebook profile · reminder');
   await expect(channel).toContainText(/Emails reminder-.*@example\.invalid/);

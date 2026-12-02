@@ -47,18 +47,33 @@ export async function addReminderChannel(userId: string, slug: string, input: { 
   const { name, network, recipientId } = z.object({
     name: z.string().trim().min(1).max(80), network: networkId, recipientId: z.uuid(),
   }).parse(input);
-  return prisma.$transaction(async (tx) => {
+  const channel = await prisma.$transaction(async (tx) => {
     const workspaceId = await managerOf(tx, userId, slug);
     const recipient = await tx.membership.findFirst({ where: { workspaceId, userId: recipientId }, include: { user: { select: { email: true } } } });
     if (!recipient?.user.email) throw new WorkspaceAccessError('Choose a workspace member to remind.');
     const externalId = `${network}:${randomUUID()}`;
     await assertChannelCapacity(tx, workspaceId, [{ provider: 'reminder', externalId }]);
-    const channel = await tx.channel.create({
+    const created = await tx.channel.create({
       data: { workspaceId, provider: 'reminder', externalId, name, reminderEmail: recipient.user.email },
     });
-    await tx.auditEvent.create({ data: { workspaceId, actorId: userId, subjectId: channel.id, action: 'channel.connected' } });
-    return channel;
+    await tx.auditEvent.create({ data: { workspaceId, actorId: userId, subjectId: created.id, action: 'channel.connected' } });
+    return created;
   }, serializable);
+  return { channel, emailed: await sendReminderSetupEmail(slug, channel.name, network, channel.reminderEmail!) };
+}
+
+/** Tells the person a new reminder channel emails that they will get its reminders, so the first one is no surprise. */
+async function sendReminderSetupEmail(slug: string, name: string, network: ReminderNetwork, to: string) {
+  const networkName = reminderNetworks[network].name;
+  const page = process.env.APP_URL ? new URL(`/app/${slug}/reminders`, process.env.APP_URL).href : null;
+  const subject = `You will get posting reminders for ${name} (${networkName})`;
+  const body = `A reminder channel for ${name} was added in Superstar, and its reminders come to this email address.`;
+  const how = `${networkName} doesn't let apps post for you. When a post is due, Superstar emails you the text and media; you post it yourself, then mark it as posted on the Reminders page.`;
+  const text = `${subject}\n\n${body}\n\n${how}${page ? `\n\nReminders page: ${page}` : ''}`;
+  const html = `<div style="font-family:Arial,sans-serif;color:#202623;max-width:560px">
+<p style="font-weight:bold">Superstar</p><p style="font-size:20px;font-weight:bold">${escapeHtml(subject)}</p>
+<p>${escapeHtml(body)}</p><p>${escapeHtml(how)}</p>${page ? `<p><a href="${escapeHtml(page)}" style="background:#acf0d3;color:#153c2f;padding:12px 18px;text-decoration:none;display:inline-block">Open the Reminders page</a></p>` : ''}</div>`;
+  return sendEmail({ to, subject, text, html });
 }
 
 /** Workspace members a reminder channel can email (for the manager adding one). */

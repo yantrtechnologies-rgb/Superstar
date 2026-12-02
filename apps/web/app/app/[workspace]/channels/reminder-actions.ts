@@ -14,9 +14,10 @@ export async function reminderChannelAction(form: FormData) {
   let status = 'reminder-added';
   try {
     if (z.enum(['add', 'remove']).parse(form.get('intent')) === 'add') {
-      await addReminderChannel(user.id, workspace.data, {
+      const { emailed } = await addReminderChannel(user.id, workspace.data, {
         name: String(form.get('name') ?? ''), network: String(form.get('network') ?? ''), recipientId: String(form.get('recipientId') ?? ''),
       });
+      if (emailed !== 'sent') status = 'reminder-added-no-email';
     } else {
       await removeReminderChannel(user.id, workspace.data, z.uuid().parse(form.get('channelId')));
       status = 'reminder-removed';

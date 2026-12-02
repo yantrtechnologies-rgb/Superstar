@@ -42,7 +42,8 @@ const messages: Record<string, string> = {
   'discord-installed': 'Superstar bot added to your Discord server. Now choose the channel to post in below.',
   'discord-canceled': 'Discord was canceled, so the bot was not added. You can try again whenever you are ready.',
   'discord-unavailable': 'Discord did not confirm the server, so nothing was added. Try again, and pick a server where you are the owner or have Manage Server.',
-  'reminder-added': 'Reminder channel added. Choose it when you schedule a post, and Superstar emails the post kit when it is due.',
+  'reminder-added': 'Reminder channel added, and a reminder setup email has been sent to the recipient. Choose the channel when you schedule a post, and Superstar emails the post kit when it is due.',
+  'reminder-added-no-email': 'Reminder channel added, but the setup email to the recipient could not be sent. Reminders will still be emailed when posts are due.',
   'reminder-removed': 'Reminder channel removed. Posts already sent stay on the Reminders page.',
   'reminder-invalid': 'Give the reminder channel a name and choose who gets the email.',
 };
