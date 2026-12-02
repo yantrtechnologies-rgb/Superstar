@@ -133,6 +133,27 @@ rm -rf $APP.next && mkdir -p $APP.next && tar -xzf /tmp/superstar-release.tgz -C
 chown -R superstar:superstar $APP.next
 cd $APP.next
 sudo -u superstar -H bash -lc "cd $APP.next && export PATH=/usr/local/bin:\$PATH && pnpm install --frozen-lockfile --config.confirmModulesPurge=false"
+# Sending email as a mailbox on our own domain (for example info@xolnet.in) instead of the stored SMTP account:
+# /superstar/smtp-env (plain) holds SMTP_HOST, SMTP_PORT, SMTP_USER and EMAIL_FROM, one KEY=value per line, and
+# /superstar/smtp-password (encrypted, pasted by the operator) holds the mailbox password. They are used only when the
+# mail server accepts the sign-in, so a wrong password leaves the previous email settings working.
+SMTPENV=$(aws ssm get-parameter --region $REGION --name /superstar/smtp-env --query Parameter.Value --output text 2>/dev/null || true)
+SMTPPASS=$(aws ssm get-parameter --region $REGION --name /superstar/smtp-password --with-decryption --query Parameter.Value --output text 2>/dev/null || true)
+if [ -n "$SMTPENV" ] && [ -n "$SMTPPASS" ]; then
+  smtpvalue() { grep "^$1=" <<< "$SMTPENV" | head -1 | cut -d= -f2- | tr -d '\r'; }
+  if (cd $APP.next/packages/data && SMTP_HOST="$(smtpvalue SMTP_HOST)" SMTP_PORT="$(smtpvalue SMTP_PORT)" SMTP_USER="$(smtpvalue SMTP_USER)" SMTP_PASSWORD="$SMTPPASS" \
+      /usr/local/bin/node -e 'const p=Number(process.env.SMTP_PORT||465);require("nodemailer").createTransport({host:process.env.SMTP_HOST,port:p,secure:p===465,connectionTimeout:15000,auth:{user:process.env.SMTP_USER,pass:process.env.SMTP_PASSWORD}}).verify().then(()=>process.exit(0),()=>process.exit(1))'); then
+    while IFS= read -r line; do
+      line=${line%$'\r'}; key=${line%%=*}
+      case "$key" in SMTP_HOST|SMTP_PORT|SMTP_USER|EMAIL_FROM) sed -i "/^$key=/d" $ENVFILE; printf '%s\n' "$line" >> $ENVFILE;; esac
+    done <<< "$SMTPENV"
+    sed -i '/^SMTP_PASSWORD=/d' $ENVFILE; printf 'SMTP_PASSWORD=%s\n' "$SMTPPASS" >> $ENVFILE
+    echo "email: sending as $(smtpvalue SMTP_USER)"
+  else
+    echo "email: the mail server refused the sign-in for $(smtpvalue SMTP_USER); keeping the previous email settings"
+  fi
+fi
+unset SMTPPASS
 # Only DATABASE_URL is needed to build and migrate; the full settings file is not shell-safe (it contains <, >, spaces).
 DBURL=$(grep '^DATABASE_URL=' $ENVFILE | cut -d= -f2- | sed 's/^"//; s/"$//')
 sudo -u superstar -H env DATABASE_URL="$DBURL" bash -lc "cd $APP.next && export PATH=/usr/local/bin:\$PATH NODE_OPTIONS=--max-old-space-size=1536 && pnpm db:generate && pnpm -r build"
