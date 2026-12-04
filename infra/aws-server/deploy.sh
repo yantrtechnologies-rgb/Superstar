@@ -157,7 +157,7 @@ unset SMTPPASS
 # Only DATABASE_URL is needed to build and migrate; the full settings file is not shell-safe (it contains <, >, spaces).
 DBURL=$(grep '^DATABASE_URL=' $ENVFILE | cut -d= -f2- | sed 's/^"//; s/"$//')
 sudo -u superstar -H env DATABASE_URL="$DBURL" bash -lc "cd $APP.next && export PATH=/usr/local/bin:\$PATH NODE_OPTIONS=--max-old-space-size=1536 && pnpm db:generate && pnpm -r build"
-sudo -u superstar -H env DATABASE_URL="$DBURL" bash -lc "cd $APP.next/packages/data && export PATH=/usr/local/bin:\$PATH && npx prisma migrate deploy"
+sudo -u superstar -H env DATABASE_URL="$DBURL" bash -lc "cd $APP.next/packages/data && export PATH=/usr/local/bin:\$PATH && pnpm exec prisma migrate deploy"
 
 # Swap in the new build.
 systemctl stop superstar-web superstar-api superstar-worker 2>/dev/null || true
