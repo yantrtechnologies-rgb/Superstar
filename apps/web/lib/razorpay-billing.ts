@@ -175,7 +175,8 @@ export async function createCreditPaymentLink(
     callback_method: 'get',
     expire_by: Math.floor(Date.now() / 1000) + 60 * 60,
     // Offer UPI (scan-to-pay QR on desktop, UPI apps on mobile) alongside cards, net banking and wallets.
-    options: { checkout: { method: { upi: '1', card: '1', netbanking: '1', wallet: '1' } } },
+    // Card EMI too: Razorpay only shows it when the amount reaches a bank's minimum (1,500 and up).
+    options: { checkout: { method: { upi: '1', card: '1', netbanking: '1', wallet: '1', emi: '1' } } },
   }));
   if (!created.short_url) throw new Error('Razorpay did not return a payment link');
   return { id: created.id, url: created.short_url };
