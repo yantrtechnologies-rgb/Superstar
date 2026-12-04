@@ -21,7 +21,7 @@ EMAILENV=$(aws ssm get-parameter --region $REGION --name /superstar/email-env --
 if [ -n "$EMAILENV" ]; then
   while IFS= read -r line; do
     key=${line%%=*}
-    case "$key" in SES_REGION|EMAIL_FROM) sed -i "/^$key=/d" $ENVFILE; printf '%s\n' "$line" >> $ENVFILE;; esac
+    case "$key" in SES_REGION|EMAIL_FROM|EMAIL_REPLY_TO) sed -i "/^$key=/d" $ENVFILE; printf '%s\n' "$line" >> $ENVFILE;; esac
   done <<< "$EMAILENV"
 fi
 # Discord bot: the token sits alone in its own encrypted parameter (pasted by the operator in the AWS console), and the

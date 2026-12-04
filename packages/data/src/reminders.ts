@@ -59,7 +59,11 @@ export async function addReminderChannel(userId: string, slug: string, input: { 
     await tx.auditEvent.create({ data: { workspaceId, actorId: userId, subjectId: created.id, action: 'channel.connected' } });
     return created;
   }, serializable);
-  return { channel, emailed: await sendReminderSetupEmail(slug, channel.name, network, channel.reminderEmail!, recipientId) };
+  const added = await prisma.membership.findFirst({
+    where: { userId, workspaceId: channel.workspaceId }, select: { user: { select: { name: true, email: true } }, workspace: { select: { name: true } } },
+  });
+  const by = userId === recipientId ? 'You' : added?.user.name?.trim() || added?.user.email || 'A teammate';
+  return { channel, emailed: await sendReminderSetupEmail(slug, channel.name, network, channel.reminderEmail!, recipientId, by, added?.workspace.name ?? 'your') };
 }
 
 /**
@@ -72,11 +76,11 @@ function remindersLink(slug: string, userId: string) {
 }
 
 /** Tells the person a new reminder channel emails that they will get its reminders, so the first one is no surprise. */
-async function sendReminderSetupEmail(slug: string, name: string, network: ReminderNetwork, to: string, userId: string) {
+async function sendReminderSetupEmail(slug: string, name: string, network: ReminderNetwork, to: string, userId: string, by: string, workspaceName: string) {
   const networkName = reminderNetworks[network].name;
   const page = remindersLink(slug, userId);
   const subject = `You will get posting reminders for ${name} (${networkName})`;
-  const body = `A reminder channel for ${name} was added in Superstar, and its reminders come to this email address.`;
+  const body = `${by} added a reminder channel for ${name} in the ${workspaceName} workspace on Superstar, and its reminders come to this email address.`;
   const how = `${networkName} doesn't let apps post for you. When a post is due, Superstar emails you the text and media; you post it yourself, then mark it as posted on the Reminders page.`;
   const text = `${subject}\n\n${body}\n\n${how}${page ? `\n\nReminders page: ${page}` : ''}`;
   const html = `<div style="font-family:Arial,sans-serif;color:#202623;max-width:560px">

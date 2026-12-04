@@ -89,7 +89,10 @@ test('magic link, invitations, workspace switching, and tenant isolation', async
   await page.getByLabel('Workspace role').selectOption('REVIEWER');
   await page.getByRole('button', { name: 'Send invitation' }).click();
   await expect(page.getByRole('status')).toHaveText('Invitation sent.');
-  expect(await capturedMail(reviewer, 'Superstar workspace invitation')).toBeDefined();
+  // The invitation names who sent it and the workspace, so it reads as mail from a person.
+  const invitation = await capturedMail(reviewer, `${owner} invited you to Northlight Studio on Superstar`);
+  expect(invitation).toBeDefined();
+  expect(invitation!.text).toContain('join the Northlight Studio workspace on Superstar as a reviewer');
 
   const client = await browser.newPage();
   try {

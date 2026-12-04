@@ -4,7 +4,7 @@ import {
   acceptInvitation, createWorkspace, inviteMember, ownerInvitationRoles, PasswordLoginError, passwordSchema, setUserPassword,
   WorkspaceAccessError,
   PlanLimitError,
-  deleteWorkspace, WorkspaceDeletionError, unregisterPushDevice,
+  deleteWorkspace, WorkspaceDeletionError, unregisterPushDevice, prisma,
 } from '@cadencedesk/data';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
@@ -65,11 +65,16 @@ export async function inviteMemberAction(form: FormData) {
     throw error;
   }
   try {
+    // Say who is inviting and to what: a named person and workspace reads as real mail, to people and to spam filters.
+    const inviter = (await prisma.user.findUnique({ where: { id: user.id }, select: { name: true } }))?.name?.trim() || user.email;
+    const clean = (value: string) => value.replace(/[\u0000-\u001f\u007f]+/g, ' ').trim().slice(0, 80);
     await deliverEmail(
       email,
-      'Superstar workspace invitation',
-      `Join ${workspaceName}`,
-      'Sign in with this email address and accept the invitation from your workspace list within seven days.',
+      `${clean(inviter)} invited you to ${clean(workspaceName)} on Superstar`,
+      `${clean(inviter)} invited you to ${clean(workspaceName)}`,
+      `${clean(inviter)}${inviter === user.email ? '' : ` (${user.email})`} invited you to join the ${clean(workspaceName)} workspace on Superstar as ${
+        role === 'ADMIN' ? 'an admin' : role === 'EDITOR' ? 'an editor' : `a ${role.toLowerCase()}`}. Superstar is where the team plans, approves and schedules its social media posts. `
+        + `Sign in with this email address (${email}) and accept the invitation from your workspace list. The invitation is open for seven days.`,
       // Lands on the invited person's own account, even where someone else is signed in on that browser.
       new URL(`/login/for?invite=${invitationId}`, config.url).href,
       'Open Superstar',

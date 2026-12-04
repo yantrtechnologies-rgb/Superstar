@@ -25,6 +25,12 @@ export function emailFrom() {
   return process.env.EMAIL_FROM || (transport === 'smtp' ? `Superstar <${process.env.SMTP_USER}>` : undefined);
 }
 
+/** Where replies go: EMAIL_REPLY_TO, a mailbox a person reads. Mail people can answer is trusted more than no-reply mail. */
+function replyTo() {
+  const address = process.env.EMAIL_REPLY_TO?.trim();
+  return address && /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(address) ? address : undefined;
+}
+
 const lastAlert = new Map<string, number>();
 
 /**
@@ -57,6 +63,7 @@ export async function sendEmail(message: EmailMessage): Promise<EmailResult> {
       await ses.send(new SendEmailCommand({
         FromEmailAddress: from,
         Destination: { ToAddresses: [message.to] },
+        ...(replyTo() ? { ReplyToAddresses: [replyTo()!] } : {}),
         Content: { Simple: {
           Subject: { Data: message.subject, Charset: 'UTF-8' },
           Body: { Text: { Data: message.text, Charset: 'UTF-8' }, Html: { Data: message.html, Charset: 'UTF-8' } },
@@ -68,13 +75,13 @@ export async function sendEmail(message: EmailMessage): Promise<EmailResult> {
       const { SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASSWORD } = process.env;
       const port = Number(SMTP_PORT || 465);
       smtp ??= createTransport({ host: SMTP_HOST, port, secure: port === 465, auth: { user: SMTP_USER!, pass: SMTP_PASSWORD!.replace(/\s+/g, '') } });
-      await smtp.sendMail({ from, to: message.to, subject: message.subject, text: message.text, html: message.html });
+      await smtp.sendMail({ from, to: message.to, replyTo: replyTo(), subject: message.subject, text: message.text, html: message.html });
       return 'sent';
     }
     const response = await fetch(process.env.RESEND_API_URL || 'https://api.resend.com/emails', {
       method: 'POST', signal: AbortSignal.timeout(15_000),
       headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ from, to: message.to, subject: message.subject, text: message.text, html: message.html }),
+      body: JSON.stringify({ from, to: message.to, subject: message.subject, text: message.text, html: message.html, ...(replyTo() ? { reply_to: replyTo() } : {}) }),
     });
     return response.ok ? 'sent' : 'failed';
   } catch (error) {
