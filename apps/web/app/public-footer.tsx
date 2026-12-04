@@ -15,6 +15,7 @@ export function PublicFooter() {
         <Link href="/legal/data-deletion">Data deletion</Link>
       </nav>
       <p className="public-footer-company">
+        Superstar is made by <a href={company.website}>Xolnet</a>, Sambalpur, Odisha.<br />
         © {new Date().getFullYear()} {company.legalName} · CIN {company.cin} · {company.address} ·{' '}
         <a href={`mailto:${company.email}`}>{company.email}</a>
       </p>
