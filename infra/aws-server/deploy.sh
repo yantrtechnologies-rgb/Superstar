@@ -129,7 +129,10 @@ UNIT
 
 # Fresh copy of the code (keeps the previous build until the new one succeeds).
 aws s3 cp --region $REGION s3://$BUCKET/deploy/superstar-release.tgz /tmp/superstar-release.tgz --only-show-errors
-rm -rf $APP.next && mkdir -p $APP.next && tar -xzf /tmp/superstar-release.tgz -C $APP.next
+rm -rf $APP.next && mkdir -p $APP.next && tar -xzf /tmp/superstar-release.tgz -C $APP.next --no-same-owner --no-same-permissions
+rm -f /tmp/superstar-release.tgz
+# Packages made on Windows mark every file writable by all users: only the superstar user may change the code.
+chmod -R go-w $APP.next
 chown -R superstar:superstar $APP.next
 cd $APP.next
 sudo -u superstar -H bash -lc "cd $APP.next && export PATH=/usr/local/bin:\$PATH && pnpm install --frozen-lockfile --config.confirmModulesPurge=false"
