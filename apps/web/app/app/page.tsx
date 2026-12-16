@@ -19,8 +19,8 @@ const messages: Record<string, string> = {
   'password-mismatch': 'The two new passwords do not match.',
   'password-current': 'Your current password is incorrect.',
   'workspace-deleted': 'The workspace and everything in it were deleted.',
-  'whatsapp-saved': 'WhatsApp number saved. Reminders sent to you will also arrive on WhatsApp.',
-  'whatsapp-removed': 'WhatsApp number removed. Reminders will come by email only.',
+  'whatsapp-saved': 'WhatsApp number saved. Reminders, approval requests and failed-post alerts will also arrive on WhatsApp.',
+  'whatsapp-removed': 'WhatsApp number removed. Superstar will no longer message you on WhatsApp.',
   'whatsapp-invalid': 'Enter the WhatsApp number with its country code, for example +91 98765 43210.',
   'whatsapp-consent': 'Tick the box to agree to get reminders on WhatsApp.',
 };
@@ -103,14 +103,15 @@ export default async function WorkspaceDirectory({ searchParams }: { searchParam
         <section id="whatsapp">
           <h2>Reminders on WhatsApp</h2>
           <p>
-            When a reminder channel emails you a post to publish by hand, Superstar can message you on WhatsApp too. The
-            message says which channel is due and links to the Reminders page; it never contains the post itself.
+            Superstar can message you on WhatsApp when a post you publish by hand is due, when a post is waiting for your
+            approval, and when a scheduled post fails. Messages link to the page in Superstar; they never contain the post
+            itself.
           </p>
           <form action={whatsappNumberAction} className="identity-form">
             <label htmlFor="whatsapp-number">Your WhatsApp number, with country code</label>
             <input id="whatsapp-number" name="number" type="tel" inputMode="tel" autoComplete="tel" maxLength={24} placeholder="+91 98765 43210" defaultValue={whatsapp ? `+${whatsapp}` : ''} />
             <label className="check-line">
-              <input type="checkbox" name="consent" defaultChecked={Boolean(whatsapp)} /> I agree to get Superstar reminders on WhatsApp at this number.
+              <input type="checkbox" name="consent" defaultChecked={Boolean(whatsapp)} /> I agree to get Superstar reminders and alerts on WhatsApp at this number.
             </label>
             <SubmitButton pending="Saving…">{whatsapp ? 'Update WhatsApp number' : 'Save WhatsApp number'}</SubmitButton>
             {whatsapp && <p className="muted-line">To stop WhatsApp reminders, clear the number and save.</p>}

@@ -860,6 +860,13 @@ test('a reminder channel emails the post kit when due, and the post can be marke
     assert.equal(normalizeWhatsappNumber('12345'), null);
     await assert.rejects(setWhatsappNumber(owner.id, { number: '+91 98765 43210', consent: false }));
     assert.equal(await setWhatsappNumber(owner.id, { number: '+91 98765 43210', consent: true }), 'saved');
+    // Linking a number sends the welcome template once; saving the same number again stays quiet.
+    assert.equal(await setWhatsappNumber(owner.id, { number: '98765 43210', consent: true }), 'saved');
+    assert.equal(whatsapps.length, 1);
+    assert.equal(whatsapps[0].template.name, 'superstar_welcome');
+    assert.deepEqual(whatsapps[0].template.components.map(({ type }) => type), ['button']);
+    assert.equal(whatsapps[0].template.components[0].parameters[0].text, `user=${owner.id}&next=${encodeURIComponent('/app')}`);
+    whatsapps.length = 0;
     const draft = await savePost(owner.id, workspace.slug, 'Diwali offer <b>today</b>\nVisit the clinic.');
     await transitionPost(owner.id, workspace.slug, draft.id, 1, 'IN_REVIEW', [channel.id]);
     await transitionPost(owner.id, workspace.slug, draft.id, 1, 'APPROVED');

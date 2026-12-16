@@ -21,7 +21,8 @@ function masked(email: string) {
  */
 export default async function LinkFor({ searchParams }: { searchParams: Promise<{ invite?: string; user?: string; next?: string }> }) {
   const { invite, user, next } = await searchParams;
-  const onward = next && /^\/app\/[a-z0-9-]{1,64}\/reminders$/.test(next) ? next : '/app';
+  // Only pages emailed and WhatsApp links point at: a workspace's Reminders page, or one post on its Posts page.
+  const onward = next && /^\/app\/[a-z0-9-]{1,64}\/(reminders|posts(\?post=[0-9a-f-]{36})?)$/.test(next) ? next : '/app';
   const inviteId = z.uuid().safeParse(invite);
   const userId = z.uuid().safeParse(user);
   const intended = (inviteId.success

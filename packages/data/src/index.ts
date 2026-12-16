@@ -2,7 +2,7 @@ export { prisma } from './client';
 export * from './workspaces';
 export * from './discord';
 export * from './discord-install';
-export { normalizeWhatsappNumber, sendWhatsappReminder, setWhatsappNumber, whatsappConfigured, WhatsappNumberError, type WhatsappResult } from './whatsapp';
+export { appLinkQuery, normalizeWhatsappNumber, notifyWhatsappUsers, sendWhatsappReminder, sendWhatsappTemplate, setWhatsappNumber, whatsappConfigured, WhatsappNumberError, type WhatsappResult } from './whatsapp';
 export { notifyApprovalNeeded, notifyPublishResult, notifyUsers, pushConfigured, registerPushDevice, unregisterPushDevice, type PushMessage } from './push';
 export { beginSlackConnection, completeSlackConnection, disconnectSlack, slackConfigured } from './slack';
 export { beginPinterestConnection, completePinterestConnection, disconnectPinterest, pinterestConfigured } from './pinterest';

@@ -4,7 +4,7 @@ import { Prisma } from '@prisma/client';
 import { z } from 'zod';
 import { prisma } from './client';
 import { sendEmail } from './email';
-import { sendWhatsappReminder } from './whatsapp';
+import { appLinkQuery, sendWhatsappReminder } from './whatsapp';
 import { assertChannelCapacity } from './plans';
 import type { PublishResult, ReminderProviderAdapter } from './provider-contract';
 import { canManageTeam, WorkspaceAccessError } from './workspaces';
@@ -72,7 +72,7 @@ export async function addReminderChannel(userId: string, slug: string, input: { 
  * member's account even where someone else is signed in on the browser.
  */
 function remindersQuery(slug: string, userId: string) {
-  return `user=${userId}&next=${encodeURIComponent(`/app/${slug}/reminders`)}`;
+  return appLinkQuery(userId, `/app/${slug}/reminders`);
 }
 function remindersLink(slug: string, userId: string) {
   if (!process.env.APP_URL) return null;

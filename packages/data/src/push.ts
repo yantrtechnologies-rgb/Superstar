@@ -1,4 +1,5 @@
 import { createSign } from 'node:crypto';
+import { appLinkQuery, notifyWhatsappUsers } from './whatsapp';
 import { prisma } from './client';
 import { canApprovePosts } from './publishing';
 
@@ -116,6 +117,10 @@ export async function notifyApprovalNeeded(workspaceId: string, postId: string, 
     url: link(`/app/${workspace.slug}/posts?post=${postId}`),
     badge: await waitingForReview(reviewer),
   })));
+  // The same on WhatsApp, for reviewers who linked their number.
+  await notifyWhatsappUsers(reviewers, (reviewer) => ({
+    name: 'post_approval_needed', body: [workspace.name], linkQuery: appLinkQuery(reviewer, `/app/${workspace.slug}/posts?post=${postId}`),
+  })).catch(() => undefined);
 }
 
 async function waitingForReview(userId: string) {
@@ -140,4 +145,10 @@ export async function notifyPublishResult(postId: string, channelName: string, o
   await notifyUsers(recipients, outcome === 'published'
     ? { title: `Posted on ${channelName}`, body: `Your post in ${post.workspace.name} is live.`, url: link(`/app/${post.workspace.slug}/posts?post=${postId}`) }
     : { title: `Couldn't post on ${channelName}`, body: `A post in ${post.workspace.name} needs attention. Open Superstar to see why.`, url: link(`/app/${post.workspace.slug}/posts?post=${postId}`) });
+  // Failures also go to WhatsApp; a post that simply went out does not need a paid message.
+  if (outcome === 'failed') {
+    await notifyWhatsappUsers(recipients, (recipient) => ({
+      name: 'post_publish_failed', body: [post.workspace.name, channelName], linkQuery: appLinkQuery(recipient, `/app/${post.workspace.slug}/posts?post=${postId}`),
+    })).catch(() => undefined);
+  }
 }
