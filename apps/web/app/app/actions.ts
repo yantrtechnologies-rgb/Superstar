@@ -4,7 +4,7 @@ import {
   acceptInvitation, createWorkspace, inviteMember, ownerInvitationRoles, PasswordLoginError, passwordSchema, setUserPassword,
   WorkspaceAccessError,
   PlanLimitError,
-  deleteWorkspace, WorkspaceDeletionError, unregisterPushDevice, prisma,
+  deleteWorkspace, WorkspaceDeletionError, unregisterPushDevice, prisma, setWhatsappNumber, WhatsappNumberError,
 } from '@cadencedesk/data';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
@@ -130,6 +130,20 @@ export async function logoutAction(to?: unknown) {
   }
   // Used as a form action too, where the argument is the form data: only the one known path counts.
   await signOut({ redirectTo: to === '/login' ? '/login' : '/' });
+}
+
+/** Saves or removes the WhatsApp number this person's reminders also go to. */
+export async function whatsappNumberAction(form: FormData) {
+  const user = await requireUser();
+  let status = 'whatsapp-saved';
+  try {
+    const result = await setWhatsappNumber(user.id, { number: String(form.get('number') ?? '').slice(0, 40), consent: form.get('consent') === 'on' });
+    if (result === 'removed') status = 'whatsapp-removed';
+  } catch (error) {
+    if (!(error instanceof WhatsappNumberError)) throw error;
+    status = error.message.startsWith('Tick') ? 'whatsapp-consent' : 'whatsapp-invalid';
+  }
+  redirect(`/app?status=${status}#whatsapp`);
 }
 
 export async function setPasswordAction(form: FormData) {

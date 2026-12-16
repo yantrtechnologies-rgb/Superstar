@@ -4,6 +4,7 @@ import { Prisma } from '@prisma/client';
 import { z } from 'zod';
 import { prisma } from './client';
 import { sendEmail } from './email';
+import { sendWhatsappReminder } from './whatsapp';
 import { assertChannelCapacity } from './plans';
 import type { PublishResult, ReminderProviderAdapter } from './provider-contract';
 import { canManageTeam, WorkspaceAccessError } from './workspaces';
@@ -70,9 +71,12 @@ export async function addReminderChannel(userId: string, slug: string, input: { 
  * The Reminders page as linked from an email to one member. It goes through /login/for, so it opens under that
  * member's account even where someone else is signed in on the browser.
  */
+function remindersQuery(slug: string, userId: string) {
+  return `user=${userId}&next=${encodeURIComponent(`/app/${slug}/reminders`)}`;
+}
 function remindersLink(slug: string, userId: string) {
   if (!process.env.APP_URL) return null;
-  return new URL(`/login/for?user=${userId}&next=${encodeURIComponent(`/app/${slug}/reminders`)}`, process.env.APP_URL).href;
+  return new URL(`/login/for?${remindersQuery(slug, userId)}`, process.env.APP_URL).href;
 }
 
 /** Tells the person a new reminder channel emails that they will get its reminders, so the first one is no surprise. */
@@ -172,7 +176,10 @@ export const reminder: ReminderProviderAdapter = {
   async publish(workspace, channel, nonce, content, _image, images): Promise<PublishResult> {
     const found = await prisma.channel.findUnique({ where: { id: channel.id }, select: { name: true, externalId: true, reminderEmail: true, workspaceId: true } });
     if (!found?.reminderEmail) return { kind: 'failed', error: 'Reminders are turned off for this channel.' };
-    const member = await prisma.membership.findFirst({ where: { workspaceId: found.workspaceId, user: { email: found.reminderEmail } } });
+    const member = await prisma.membership.findFirst({
+      where: { workspaceId: found.workspaceId, user: { email: found.reminderEmail } },
+      include: { user: { select: { whatsappNumber: true, whatsappOptInAt: true } } },
+    });
     if (!member) return { kind: 'failed', error: 'The person this channel reminds is no longer in the workspace. Add the channel again with a current member.' };
     const network = reminderNetwork(found.externalId);
     const page = remindersLink(workspace, member.userId);
@@ -187,6 +194,10 @@ export const reminder: ReminderProviderAdapter = {
     const sent = await sendEmail({ to: found.reminderEmail, subject, text, html });
     if (sent === 'unavailable') return { kind: 'failed', error: 'Email is not set up on this server, so the reminder could not be sent.' };
     if (sent === 'failed') return { kind: 'retry', delayMs: 5 * 60_000 };
+    // Also on WhatsApp for members who added their number and agreed. The email above is the reminder of record.
+    if (member.user.whatsappNumber && member.user.whatsappOptInAt) {
+      await sendWhatsappReminder(member.user.whatsappNumber, { channel: found.name, network: network.name, linkQuery: remindersQuery(workspace, member.userId) });
+    }
     void notifyUsers([member.userId], { title: subject, body: 'Open Superstar to copy the text and media, then mark it posted.', url: process.env.APP_URL ? new URL(`/app/${workspace}/reminders`, process.env.APP_URL).href : undefined }).catch(() => undefined);
     return { kind: 'published', externalId: 'reminder-' + nonce, permalink: null };
   },

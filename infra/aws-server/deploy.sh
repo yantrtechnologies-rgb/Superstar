@@ -46,9 +46,10 @@ if [ -n "$DISCORDSECRET" ] && [ -n "$DISCORDCLIENT" ]; then
 fi
 unset DISCORDTOKEN DISCORDSECRET
 # Slack, Pinterest, Reddit and Google Business apps: the ID is plain, the secret encrypted (pasted by the operator). Each pair loads only when both exist.
+# WhatsApp reminders use the same shape: the sender number's ID in Meta (plain) and a system-user token (encrypted).
 for pair in 'slack-client-id:SLACK_CLIENT_ID:slack-client-secret:SLACK_CLIENT_SECRET' \
   'pinterest-app-id:PINTEREST_APP_ID:pinterest-app-secret:PINTEREST_APP_SECRET' 'reddit-client-id:REDDIT_CLIENT_ID:reddit-client-secret:REDDIT_CLIENT_SECRET' \
-  'google-business-client-id:GOOGLE_BUSINESS_CLIENT_ID:google-business-client-secret:GOOGLE_BUSINESS_CLIENT_SECRET'; do
+  'google-business-client-id:GOOGLE_BUSINESS_CLIENT_ID:google-business-client-secret:GOOGLE_BUSINESS_CLIENT_SECRET' \n  'whatsapp-phone-number-id:WHATSAPP_PHONE_NUMBER_ID:whatsapp-token:WHATSAPP_TOKEN'; do
   IFS=: read -r idparam idkey secretparam secretkey <<< "$pair"
   IDVALUE=$(aws ssm get-parameter --region $REGION --name /superstar/$idparam --query Parameter.Value --output text 2>/dev/null || true)
   SECRETVALUE=$(aws ssm get-parameter --region $REGION --name /superstar/$secretparam --with-decryption --query Parameter.Value --output text 2>/dev/null || true)

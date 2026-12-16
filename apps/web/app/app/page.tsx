@@ -1,8 +1,8 @@
-import { listInvitations, listMemberships, planCatalog, prisma } from '@cadencedesk/data';
+import { listInvitations, listMemberships, planCatalog, prisma, whatsappConfigured } from '@cadencedesk/data';
 import Link from 'next/link';
 import { readChosenPlan } from '../../lib/chosen-plan';
 import { requireUser } from '../../lib/require-user';
-import { acceptInvitationAction, createWorkspaceAction, logoutAction, setPasswordAction } from './actions';
+import { acceptInvitationAction, createWorkspaceAction, logoutAction, setPasswordAction, whatsappNumberAction } from './actions';
 import { SubmitButton } from '../login/submit-button';
 import { AppLockSetting } from './app-lock-setting';
 
@@ -19,17 +19,23 @@ const messages: Record<string, string> = {
   'password-mismatch': 'The two new passwords do not match.',
   'password-current': 'Your current password is incorrect.',
   'workspace-deleted': 'The workspace and everything in it were deleted.',
+  'whatsapp-saved': 'WhatsApp number saved. Reminders sent to you will also arrive on WhatsApp.',
+  'whatsapp-removed': 'WhatsApp number removed. Reminders will come by email only.',
+  'whatsapp-invalid': 'Enter the WhatsApp number with its country code, for example +91 98765 43210.',
+  'whatsapp-consent': 'Tick the box to agree to get reminders on WhatsApp.',
 };
 
 export default async function WorkspaceDirectory({ searchParams }: { searchParams: Promise<{ status?: string; intent?: string }> }) {
   const { status, intent } = await searchParams;
   const connecting = intent === 'channels';
   const user = await requireUser(connecting ? '/login?intent=channels' : '/login');
-  const [memberships, invitations, passwordSet] = await Promise.all([
+  const [memberships, invitations, account] = await Promise.all([
     listMemberships(user.id),
     listInvitations(user.email),
-    prisma.user.findUnique({ where: { id: user.id }, select: { passwordHash: true } }).then((row) => Boolean(row?.passwordHash)),
+    prisma.user.findUnique({ where: { id: user.id }, select: { passwordHash: true, whatsappNumber: true, whatsappOptInAt: true } }),
   ]);
+  const passwordSet = Boolean(account?.passwordHash);
+  const whatsapp = account?.whatsappOptInAt ? account.whatsappNumber : null;
   const chosenPlan = connecting ? null : await readChosenPlan();
   const upgradeable = memberships.filter(({ role }) => role === 'OWNER' || role === 'ADMIN');
   return (
@@ -93,6 +99,24 @@ export default async function WorkspaceDirectory({ searchParams }: { searchParam
         </form>
       </section>
       <AppLockSetting />
+      {whatsappConfigured() && (
+        <section id="whatsapp">
+          <h2>Reminders on WhatsApp</h2>
+          <p>
+            When a reminder channel emails you a post to publish by hand, Superstar can message you on WhatsApp too. The
+            message says which channel is due and links to the Reminders page; it never contains the post itself.
+          </p>
+          <form action={whatsappNumberAction} className="identity-form">
+            <label htmlFor="whatsapp-number">Your WhatsApp number, with country code</label>
+            <input id="whatsapp-number" name="number" type="tel" inputMode="tel" autoComplete="tel" maxLength={24} placeholder="+91 98765 43210" defaultValue={whatsapp ? `+${whatsapp}` : ''} />
+            <label className="check-line">
+              <input type="checkbox" name="consent" defaultChecked={Boolean(whatsapp)} /> I agree to get Superstar reminders on WhatsApp at this number.
+            </label>
+            <SubmitButton pending="Saving…">{whatsapp ? 'Update WhatsApp number' : 'Save WhatsApp number'}</SubmitButton>
+            {whatsapp && <p className="muted-line">To stop WhatsApp reminders, clear the number and save.</p>}
+          </form>
+        </section>
+      )}
       <section>
         <h2>{passwordSet ? 'Change password' : 'Set a password'}</h2>
         <form action={setPasswordAction} className="identity-form">

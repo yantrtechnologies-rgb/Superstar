@@ -43,7 +43,8 @@ export default function PrivacyPolicy() {
         <ul>
           <li><strong>Amazon Web Services</strong>: hosting, database and file storage. Superstar&apos;s data is stored in the AWS Asia Pacific (Sydney) region, Australia.</li>
           <li><strong>Razorpay</strong>: subscription and credit payments. Card and bank details go directly to Razorpay.</li>
-          <li><strong>Google (Gmail) and Resend</strong>: sending sign-in links, invitations and reminder emails.</li>
+          <li><strong>Amazon Web Services (Amazon SES)</strong>: sending sign-in links, invitations and reminder emails.</li>
+          <li><strong>Meta (WhatsApp Business Platform)</strong>: sending reminders to your WhatsApp number, only if you add the number and agree on your account page. You can remove it there at any time.</li>
           <li><strong>OpenAI and Google Gemini</strong>: only when you use AI Studio or AI features, to generate text, images or videos from the prompt and post content you provide. Data received from Meta, Google or other social platforms is not sent to these AI providers.</li>
         </ul>
 

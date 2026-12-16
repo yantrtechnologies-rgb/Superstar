@@ -818,16 +818,26 @@ test('review-gated RSS schedules once after approval and waits when no shared sl
 });
 
 test('a reminder channel emails the post kit when due, and the post can be marked as posted', { timeout: 30_000 }, async () => {
-  const { addReminderChannel, confirmReminder, listReminders } = await import('@cadencedesk/data');
+  const { addReminderChannel, confirmReminder, listReminders, normalizeWhatsappNumber, setWhatsappNumber } = await import('@cadencedesk/data');
   const owner = await prisma.user.create({ data: { email: 'reminder-' + crypto.randomUUID() + '@example.invalid' } });
   const workspace = await createWorkspace(owner.id, 'Reminder Fixture', 'UTC');
   const emails = [];
+  const whatsapps = [];
   const originalFetch = globalThis.fetch;
   const saved = { ...process.env };
-  for (const key of ['SMTP_HOST', 'SMTP_USER', 'SMTP_PASSWORD']) delete process.env[key];
-  Object.assign(process.env, { RESEND_API_KEY: 'fixture-resend', EMAIL_FROM: 'Superstar <reminders@example.invalid>', APP_URL: 'https://superstar.example.invalid' });
+  for (const key of ['SMTP_HOST', 'SMTP_USER', 'SMTP_PASSWORD', 'SES_REGION', 'META_GRAPH_VERSION']) delete process.env[key];
+  Object.assign(process.env, {
+    RESEND_API_KEY: 'fixture-resend', EMAIL_FROM: 'Superstar <reminders@example.invalid>', APP_URL: 'https://superstar.example.invalid',
+    WHATSAPP_PHONE_NUMBER_ID: '123456789012345', WHATSAPP_TOKEN: 'fixture-whatsapp',
+  });
   globalThis.fetch = async (input, init) => {
     const url = new URL(input instanceof Request ? input.url : input);
+    if (url.origin === 'https://graph.facebook.com') {
+      assert.equal(url.pathname, '/v23.0/123456789012345/messages');
+      assert.equal(init.headers.Authorization, 'Bearer fixture-whatsapp');
+      whatsapps.push(JSON.parse(init.body));
+      return Response.json({ messages: [{ id: 'wamid.fixture' }] });
+    }
     if (url.origin !== 'https://api.resend.com') return originalFetch(input, init);
     assert.equal(init.headers.Authorization, 'Bearer fixture-resend');
     emails.push(JSON.parse(init.body));
@@ -844,6 +854,12 @@ test('a reminder channel emails the post kit when due, and the post can be marke
     emails.length = 0;
     assert.equal(channel.provider, 'reminder');
     assert.match(channel.externalId, /^facebook-profile:/);
+    // WhatsApp reminders need a real-looking number and the person's agreement.
+    assert.equal(normalizeWhatsappNumber('98765 43210'), '919876543210');
+    assert.equal(normalizeWhatsappNumber('+1 (415) 555-0100'), '14155550100');
+    assert.equal(normalizeWhatsappNumber('12345'), null);
+    await assert.rejects(setWhatsappNumber(owner.id, { number: '+91 98765 43210', consent: false }));
+    assert.equal(await setWhatsappNumber(owner.id, { number: '+91 98765 43210', consent: true }), 'saved');
     const draft = await savePost(owner.id, workspace.slug, 'Diwali offer <b>today</b>\nVisit the clinic.');
     await transitionPost(owner.id, workspace.slug, draft.id, 1, 'IN_REVIEW', [channel.id]);
     await transitionPost(owner.id, workspace.slug, draft.id, 1, 'APPROVED');
@@ -861,6 +877,15 @@ test('a reminder channel emails the post kit when due, and the post can be marke
     assert.ok(emails[0].html.includes('&lt;b&gt;today'), 'post text is escaped in the HTML email');
     // The link opens under the reminded member's own account, whoever is signed in on that browser.
     assert.ok(emails[0].text.includes(`https://superstar.example.invalid/login/for?user=${owner.id}&next=${encodeURIComponent(`/app/${workspace.slug}/reminders`)}`));
+
+    // The same reminder on WhatsApp: the approved template, with no post text in it.
+    assert.equal(whatsapps.length, 1);
+    assert.equal(whatsapps[0].to, '919876543210');
+    assert.equal(whatsapps[0].template.name, 'post_reminder');
+    assert.deepEqual(whatsapps[0].template.components[0].parameters.map(({ text }) => text), ['Reshma profile', 'Facebook profile']);
+    assert.equal(whatsapps[0].template.components[1].parameters[0].text, `user=${owner.id}&next=${encodeURIComponent(`/app/${workspace.slug}/reminders`)}`);
+    assert.ok(!JSON.stringify(whatsapps[0]).includes('Diwali'));
+    assert.equal(await setWhatsappNumber(owner.id, { number: '', consent: false }), 'removed');
 
     const [reminder] = await listReminders(owner.id, workspace.slug);
     assert.equal(reminder.id, destination.id);

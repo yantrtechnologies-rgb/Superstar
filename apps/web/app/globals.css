@@ -896,3 +896,7 @@ button[aria-busy='true'] { cursor: progress; opacity: .85; }
 .app-lock { position: fixed; inset: 0; z-index: 10000; display: grid; place-content: center; gap: 18px; justify-items: center;
   background: #123d2e; color: #f6ead8; text-align: center; }
 .app-lock-title { font-size: 20px; font-weight: 700; margin: 0; }
+
+/* A checkbox with its sentence beside it (consent lines in forms). */
+.check-line { display: flex; gap: 0.6rem; align-items: flex-start; font-weight: 400; }
+.check-line input { width: auto; margin-top: 0.25rem; flex: none; }
