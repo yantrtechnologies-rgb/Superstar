@@ -53,9 +53,25 @@ jobs:
       - name: Prepare the upload key
         env:
           KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
+          # Say which secrets the build cannot see (names only), so an unsigned bundle is never a silent surprise.
+          missing=""
+          [ -n "$KEYSTORE" ] || missing="$missing ANDROID_KEYSTORE_BASE64"
+          [ -n "$STORE_PASSWORD" ] || missing="$missing ANDROID_KEYSTORE_PASSWORD"
+          [ -n "$KEY_ALIAS" ] || missing="$missing ANDROID_KEY_ALIAS"
+          [ -n "$KEY_PASSWORD" ] || missing="$missing ANDROID_KEY_PASSWORD"
+          if [ -n "$missing" ]; then
+            echo "::warning title=Android bundle is not signed::These repository secrets are empty or missing:$missing. Add them under Settings > Secrets and variables > Actions > Repository secrets (not Variables, not an Environment). Google Play rejects an unsigned bundle."
+          fi
           if [ -n "$KEYSTORE" ]; then
-            echo "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/upload.jks"
+            # Spaces and line breaks from copy-paste are removed before decoding.
+            if ! echo "$KEYSTORE" | tr -d ' \r\n' | base64 -d > "$RUNNER_TEMP/upload.jks" || [ ! -s "$RUNNER_TEMP/upload.jks" ]; then
+              echo "::error title=Android upload key::ANDROID_KEYSTORE_BASE64 is not valid base64. Copy the .jks file again as base64 and replace the secret."
+              exit 1
+            fi
             echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/upload.jks" >> "$GITHUB_ENV"
           fi
       - name: Build APK (for testing on a phone) and AAB (for Google Play)
@@ -72,6 +88,12 @@ jobs:
             grep -E "What went wrong|error:|Could not|Execution failed|Caused by|build\.gradle|\.gradle:|> |Where:|line [0-9]" "$RUNNER_TEMP/gradle.log" | grep -v "Run with\|Get more help\|> Task \|> Configure" | head -60 | tr '\n' ' ' | sed 's/^/::error title=Android build::/'
             echo
             exit 1
+          fi
+          # Report whether the bundle really carries a signature.
+          if unzip -l app/build/outputs/bundle/release/app-release.aab | grep -qE 'META-INF/.*\.(RSA|EC|DSA)$'; then
+            echo "::notice title=Android bundle is signed::app-release.aab is signed with the upload key and can be uploaded to Google Play."
+          else
+            echo "::warning title=Android bundle is not signed::app-release.aab has no signature."
           fi
       - uses: actions/upload-artifact@v4
         with:
