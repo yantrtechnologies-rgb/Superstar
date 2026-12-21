@@ -33,7 +33,7 @@ export default async function Studio({ params, searchParams }: {
   return (
     <>
       <h1>AI Studio</h1>
-      <p>{new Intl.NumberFormat('en').format(history.available)} credits available · <Link href={`/app/${workspace}/billing`}>Buy credits</Link></p>
+      <p>{new Intl.NumberFormat('en').format(history.available)} credits available<span className="web-purchase"> · <Link href={`/app/${workspace}/billing`}>Buy credits</Link></span></p>
       {status && Object.hasOwn(messages, status) && <p role="status">{messages[status]}</p>}
       {canWrite && <ul className="post-list">{aiKinds.map((kind) => {
         const quote = aiQuote(kind);
@@ -51,7 +51,7 @@ export default async function Studio({ params, searchParams }: {
                 <textarea id={'prompt-' + kind} name="prompt" rows={4} maxLength={4000} required />
                 <p className="muted-line">{cards[kind].hint}</p>
                 <button type="submit" disabled={history.available < quote.credits}>{label} · {quote.credits} credits</button>
-                {history.available < quote.credits && <p className="muted-line">Not enough credits. <Link href={`/app/${workspace}/billing`}>Buy credits</Link></p>}
+                {history.available < quote.credits && <p className="muted-line">Not enough credits.<span className="web-purchase"> <Link href={`/app/${workspace}/billing`}>Buy credits</Link></span></p>}
               </form>
             ) : <p>Operator configuration is required for this generation type.</p>}
           </article>

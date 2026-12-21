@@ -900,3 +900,9 @@ button[aria-busy='true'] { cursor: progress; opacity: .85; }
 /* A checkbox with its sentence beside it (consent lines in forms). */
 .check-line { display: flex; gap: 0.6rem; align-items: flex-start; font-weight: 400; }
 .check-line input { width: auto; margin-top: 0.25rem; flex: none; }
+
+/* Inside the Android/iOS app (html[data-native-app], set in layout.tsx) nothing is sold: the app stores require their
+   own billing for digital purchases, so purchase buttons and "buy" links are hidden there and a short note is shown. */
+.app-only { display: none; }
+html[data-native-app] .app-only { display: block; }
+html[data-native-app] .web-purchase { display: none !important; }

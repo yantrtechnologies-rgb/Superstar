@@ -56,9 +56,11 @@ export default async function BillingPage({ params, searchParams }: {
   return (
     <>
       <h1>Plan and billing</h1>
+      {/* Shown only inside the Android/iOS app, where the store rules do not allow selling plans or credits. */}
+      <p className="app-only muted-line">Plans and credits can&apos;t be bought or changed in the app. Your current plan, usage and credit balance are shown below.</p>
       {status && statusMessages[status] && <p role="status">{statusMessages[status]}</p>}
       {wanted && wantedOffer && (
-        <section className="plan-upgrade-banner">
+        <section className="plan-upgrade-banner web-purchase">
           <strong>Complete your {planCatalog[wanted].name} subscription</strong>
           <p>
             {inr.format(planCatalog[wanted].monthlyInr)} a month + {gstPercent}% GST = <strong>{inr.format(withGst(planCatalog[wanted].monthlyInr))}</strong> a month,
@@ -99,7 +101,7 @@ export default async function BillingPage({ params, searchParams }: {
         )}
       </section>
 
-      <section className="my-6 rounded-xl border border-stone-300 bg-white p-5">
+      <section className="web-purchase my-6 rounded-xl border border-stone-300 bg-white p-5">
         <h2>Plans</h2>
         <p className="muted-line">Billed monthly through Razorpay with a card or bank e-mandate, renewing automatically. Prices exclude {gstPercent}% GST.{razorpay && !razorpay.live ? ' Razorpay is in test mode: no real money is charged.' : ''}</p>
         <div className="plan-choices">
@@ -151,7 +153,7 @@ export default async function BillingPage({ params, searchParams }: {
           Costs: social copy {aiQuote('TEXT')?.credits ?? '–'} · image {aiQuote('IMAGE')?.credits ?? '–'} · video {aiQuote('VIDEO')?.credits ?? '–'} credits.
           Failed generations are refunded automatically.
         </p>
-        <div className="plan-choices">
+        <div className="plan-choices web-purchase">
           {creditPackIds.map((id) => {
             const pack = creditPacks[id];
             return (
@@ -170,7 +172,7 @@ export default async function BillingPage({ params, searchParams }: {
             );
           })}
         </div>
-        {!razorpay && <p className="mt-3">Buying credits will be available once online payment is switched on.</p>}
+        {!razorpay && <p className="mt-3 web-purchase">Buying credits will be available once online payment is switched on.</p>}
         <h3 className="mt-6">Credit history</h3>
         {credits?.entries.length ? (
           <ul className="mt-4 divide-y divide-stone-200">

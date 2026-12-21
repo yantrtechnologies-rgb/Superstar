@@ -26,6 +26,17 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = { themeColor: '#0a0910', colorScheme: 'dark' };
 
+/**
+ * Marks the page when it runs inside the Android/iOS app, before anything is drawn, so purchase buttons never flash
+ * there (see .web-purchase in globals.css). Capacitor adds window.Capacitor before the page's own scripts run.
+ */
+const nativeAppMark = "try{if(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform())document.documentElement.setAttribute('data-native-app','')}catch(e){}";
+
 export default function RootLayout({ children }: { children: ReactNode }) {
-  return <html lang="en" className={sans.variable}><body>{children}<AppBridge /></body></html>;
+  return (
+    // The script above may add an attribute to <html> before React starts.
+    <html lang="en" className={sans.variable} suppressHydrationWarning>
+      <body><script dangerouslySetInnerHTML={{ __html: nativeAppMark }} />{children}<AppBridge /></body>
+    </html>
+  );
 }

@@ -185,7 +185,7 @@ export default async function Automations({ params, searchParams }: {
             </label>}
             <p className="muted-line">
               Cost: {textQuote.credits} credit{textQuote.credits === 1 ? '' : 's'} per item checked{imageQuote ? `, plus ${imageQuote.credits} for each image` : ''}.
-              Up to {perCheck} new items per source per check. <Link href={`/app/${workspace}/billing`}>Buy credits</Link>
+              Up to {perCheck} new items per source per check. <Link className="web-purchase" href={`/app/${workspace}/billing`}>Buy credits</Link>
             </p>
           </fieldset>}
           {channels.length > 0 && <fieldset>

@@ -50,7 +50,7 @@ export default function PricingPage() {
               <ul className="pricing-features">
                 {planFeatures[id].map((feature) => <li key={feature}>{feature}</li>)}
               </ul>
-              <Link href={id === 'free' ? '/signup' : `/pricing/choose?plan=${id}`} prefetch={false} className={'pricing-cta' + (id === 'team' ? ' primary' : '')}>
+              <Link href={id === 'free' ? '/signup' : `/pricing/choose?plan=${id}`} prefetch={false} className={'pricing-cta' + (id === 'team' ? ' primary' : '') + (id === 'free' ? '' : ' web-purchase')}>
                 {id === 'free' ? 'Start free' : `Choose ${plan.name}`}
               </Link>
             </section>
