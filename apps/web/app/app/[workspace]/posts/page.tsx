@@ -1,5 +1,5 @@
 import {
-  canApprovePosts, canWritePosts, getProvider, listChannels, listPosts, revisionMediaIds, revisionOverrides, revisionThread,
+  canApprovePosts, canWritePosts, getProvider, listChannels, listPosts, revisionMediaIds, revisionFormats, revisionOverrides, visibilityLabel, revisionThread,
 } from '@cadencedesk/data';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
@@ -90,6 +90,7 @@ export default async function Posts({ params, searchParams }: {
         const fields = { workspace, id: post.id, revision: post.revision };
         const latest = post.revisions[0];
         const overrides = latest ? revisionOverrides(latest.overrides) : {};
+        const formats = latest ? revisionFormats(latest.formats) : {};
         const thread = latest ? revisionThread(latest) : [];
         const mediaIds = latest ? revisionMediaIds(latest) : [];
         const editable = canWrite && ['DRAFT', 'IN_REVIEW', 'APPROVED'].includes(post.state);
@@ -135,7 +136,10 @@ export default async function Posts({ params, searchParams }: {
                 </details>
               )}
               {latest?.channelIds.length ? (
-                <p className="muted-line">Channels: {channels.filter(({ id }) => latest.channelIds.includes(id)).map(({ name }) => name).join(', ')}</p>
+                <p className="muted-line">Channels: {channels.filter(({ id }) => latest.channelIds.includes(id)).map(({ id, name, provider }) => {
+                  const visibility = visibilityLabel(provider, formats[id]);
+                  return visibility ? `${name} (${visibility})` : name;
+                }).join(', ')}</p>
               ) : null}
 
               <div className="post-actions">

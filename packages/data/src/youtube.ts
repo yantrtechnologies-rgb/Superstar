@@ -3,7 +3,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { Prisma } from '@prisma/client';
 import { z } from 'zod';
 import { prisma } from './client';
-import { type OAuthProviderAdapter, ProviderConfigurationError, retryAfter } from './provider-contract';
+import { isVideoVisibility, type OAuthProviderAdapter, ProviderConfigurationError, retryAfter, videoVisibilities } from './provider-contract';
 import { openToken, sealToken, vaultConfigured } from './token-vault';
 import { canManageTeam, WorkspaceAccessError } from './workspaces';
 
@@ -152,16 +152,19 @@ export async function disconnectYouTube(userId: string, slug: string, channelId:
   });
 }
 
+/** Visibility for posts saved without a choice. */
+const defaultVisibility = () => z.enum(videoVisibilities).catch('private').parse(process.env.YOUTUBE_DEFAULT_PRIVACY_STATUS);
+
 export const youtube: OAuthProviderAdapter = {
   kind: 'oauth', name: 'YouTube channel', textLimit: 5000, imageCaptionLimit: 5000,
-  requiresVideo: true, acceptsVideo: true, configured: youtubeConfigured,
-  connectionHelp: 'Connect a YouTube channel to upload MP4 videos. Uploads default to private unless the operator changes the configured privacy status.',
-  async publish(_workspace, channel, _nonce, content, media) {
+  requiresVideo: true, acceptsVideo: true, configured: youtubeConfigured, defaultVisibility,
+  connectionHelp: 'Connect a YouTube channel to upload MP4 videos. For each post you choose Public, Unlisted or Private.',
+  async publish(_workspace, channel, _nonce, content, media, _images, options) {
     if (!media || media.type !== 'video/mp4') return { kind: 'failed', error: 'YouTube requires an MP4 video.' };
     const authorization = await youtubeAccess(channel.id, channel.workspaceId);
     if (!authorization) return { kind: 'failed', error: 'Reconnect the YouTube channel.' };
     const [first = 'Untitled video', ...rest] = content.split('\n');
-    const privacy = z.enum(['private', 'unlisted', 'public']).catch('private').parse(process.env.YOUTUBE_DEFAULT_PRIVACY_STATUS);
+    const privacy = options?.format && isVideoVisibility(options.format) ? options.format : defaultVisibility();
     const init = await fetch('https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status', {
       method: 'POST', redirect: 'error', signal: AbortSignal.timeout(15_000),
       headers: {

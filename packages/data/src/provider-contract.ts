@@ -7,6 +7,13 @@ export class ProviderConfigurationError extends Error {}
 export const postFormats = ['post', 'reel', 'story'] as const;
 export type PostFormat = (typeof postFormats)[number];
 
+/** Who can see a video on networks that ask (YouTube). Saved in the same per-channel field as the format. */
+export const videoVisibilities = ['public', 'unlisted', 'private'] as const;
+export type VideoVisibility = (typeof videoVisibilities)[number];
+export type ChannelFormat = PostFormat | VideoVisibility;
+export const channelFormats = [...postFormats, ...videoVisibilities] as const;
+export const isVideoVisibility = (value: string): value is VideoVisibility => (videoVisibilities as readonly string[]).includes(value);
+
 export type PublishResult =
   | { kind: 'published'; externalId: string; permalink: string | null }
   | { kind: 'retry'; delayMs: number }
@@ -29,9 +36,11 @@ type PublishingProvider = {
   connectionHelp: string;
   /** Formats besides a normal post that this network can publish (chosen per channel in the composer). */
   formats?: readonly Exclude<PostFormat, 'post'>[];
+  /** Present when the network lets each post choose who can see the video; returns the one used when none was chosen. */
+  defaultVisibility?(): VideoVisibility;
   publish(
     workspace: string, channel: PublishChannel,
-    nonce: string, content: string, image?: PublishingImage, images?: PublishingImage[], options?: { format?: PostFormat },
+    nonce: string, content: string, image?: PublishingImage, images?: PublishingImage[], options?: { format?: ChannelFormat },
   ): Promise<PublishResult>;
   /** Publishes a follow-up as a reply/comment/thread item under parentId. Absent = no thread support. */
   reply?(workspace: string, channel: PublishChannel, nonce: string, content: string, parentId: string): Promise<PublishResult>;

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { PostFormat, PublishingImage, PublishResult } from './provider-contract';
+import type { ChannelFormat, PublishingImage, PublishResult } from './provider-contract';
 
 /** One Graph API call: GET when there is no body. Both Instagram connections (via a Facebook Page, or Instagram Login) use it. */
 export type InstagramCall = (path: string, body?: URLSearchParams) => Promise<
@@ -35,7 +35,7 @@ async function container(call: InstagramCall, igUserId: string, params: Record<s
  * short-lived signed URLs, because Instagram downloads them itself.
  */
 export async function publishInstagramMedia(
-  call: InstagramCall, igUserId: string, content: string, media: PublishingImage[], format: PostFormat = 'post',
+  call: InstagramCall, igUserId: string, content: string, media: PublishingImage[], format: ChannelFormat = 'post',
 ): Promise<PublishResult> {
   const items = media.filter((item) => item.url && (item.type.startsWith('image/') || item.type === 'video/mp4')).slice(0, 10);
   if (!items.length) return { kind: 'failed', error: 'Instagram requires a publicly deliverable image or video.' };

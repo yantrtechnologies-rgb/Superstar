@@ -25,14 +25,20 @@ function NativePhotoButtons({ onPhoto }: { onPhoto: (file: File) => void }) {
 export type ProviderInfo = {
   name: string; textLimit: number; imageCaptionLimit: number | null; maxImages: number; thread: boolean; splitsLongText?: boolean;
   requiresImage: boolean; requiresVideo: boolean; acceptsVideo: boolean; formats: ('reel' | 'story')[];
+  /** Set when each post chooses who can see the video (YouTube). */
+  defaultVisibility: Visibility | null;
 };
 type PostFormat = 'post' | 'reel' | 'story';
+type Visibility = 'public' | 'unlisted' | 'private';
+const visibilityNames: Record<Visibility, string> = {
+  public: 'Public: anyone can find and watch it', unlisted: 'Unlisted: anyone with the link can watch it', private: 'Private: only you and people you invite on YouTube',
+};
 const formatNames: Record<PostFormat, string> = { post: 'Post', reel: 'Reel', story: 'Story' };
 export type ComposerChannel = { id: string; name: string; provider: string; groupId: string | null };
 export type ComposerMedia = { id: string; type: string; label: string | null; alt: string | null };
 type ThreadItem = { content: string; delayMinutes: number };
 type SetData = { channelIds: string[]; content: string; overrides: Record<string, string>; thread: ThreadItem[]; tagIds: string[]; repeatEveryDays: number | null };
-export type ComposerInitial = SetData & { id?: string; revision?: number; mediaIds: string[]; scheduledAt?: string | null; formats?: Record<string, PostFormat> };
+export type ComposerInitial = SetData & { id?: string; revision?: number; mediaIds: string[]; scheduledAt?: string | null; formats?: Record<string, PostFormat | Visibility> };
 
 const repeatOptions = [[null, 'Does not repeat'], [1, 'Every day'], [2, 'Every 2 days'], [3, 'Every 3 days'], [7, 'Every week'], [14, 'Every 2 weeks'], [30, 'Every 30 days']] as const;
 const marks: Record<string, string> = { facebook: 'f', instagram: 'ig', linkedin: 'in', youtube: '▶', x: 'X', telegram: 'tg', discord: 'dc' };
@@ -53,7 +59,7 @@ export function Composer({ workspace, channels, groups, providers, media: initia
   const [group, setGroup] = useState('');
   const [content, setContent] = useState(initial.content);
   const [overrides, setOverrides] = useState<Record<string, string>>(initial.overrides);
-  const [formats, setFormats] = useState<Record<string, PostFormat>>(initial.formats ?? {});
+  const [formats, setFormats] = useState<Record<string, PostFormat | Visibility>>(initial.formats ?? {});
   const [tab, setTab] = useState<string>('global');
   const [thread, setThread] = useState<ThreadItem[]>(initial.thread);
   const [mediaIds, setMediaIds] = useState<string[]>(initial.mediaIds);
@@ -99,6 +105,11 @@ export function Composer({ workspace, channels, groups, providers, media: initia
   }), [chosen, providers, overrides, formats, content, firstType, mediaIds.length, thread.length]);
   const blocking = checks.some(({ issues, over }) => issues.length || over);
 
+  /** The visibility shown on screen, which is also what gets saved. */
+  function visibilityOf(channel: ComposerChannel): Visibility | null {
+    const value = formats[channel.id];
+    return value && Object.hasOwn(visibilityNames, value) ? value as Visibility : providers[channel.provider]?.defaultVisibility ?? null;
+  }
   function toggle(id: string) {
     setSelected((list) => list.includes(id) ? list.filter((item) => item !== id) : [...list, id]);
     // Deselecting the channel whose tab is open returns to the shared text instead of a hidden tab.
@@ -130,9 +141,13 @@ export function Composer({ workspace, channels, groups, providers, media: initia
   }
   function submit(intent: 'draft' | 'review' | 'schedule' | 'next' | 'now') {
     setError(null); setNotice(null);
+    const visibility = Object.fromEntries(chosen.flatMap((channel) => {
+      const value = visibilityOf(channel);
+      return value ? [[channel.id, value]] : [];
+    }));
     start(async () => {
       const result = await saveComposerAction(workspace, {
-        postId: initial.id, revision: initial.revision, channelIds: selected, content, overrides, formats, thread, mediaIds, tagIds,
+        postId: initial.id, revision: initial.revision, channelIds: selected, content, overrides, formats: { ...formats, ...visibility }, thread, mediaIds, tagIds,
         repeatEveryDays: repeat, intent, scheduledAt: intent === 'schedule' ? new Date(when).toISOString() : undefined,
       });
       if (!result.ok) { setError(result.error); return; }
@@ -192,6 +207,20 @@ export function Composer({ workspace, channels, groups, providers, media: initia
               ))}
             </div>
           ) : <p className="muted-line">Connect a channel first under Channels.</p>}
+          {chosen.map((channel) => {
+            const value = visibilityOf(channel);
+            return value && (
+              <div key={channel.id} className="composer-row">
+                <label className="field-label" htmlFor={`visibility-${channel.id}`}>Who can watch on {channel.name}</label>
+                <select id={`visibility-${channel.id}`} value={value} onChange={(event) => {
+                  const next = event.target.value as Visibility;
+                  setFormats((all) => ({ ...all, [channel.id]: next }));
+                }}>
+                  {Object.entries(visibilityNames).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+                </select>
+              </div>
+            );
+          })}
         </section>
 
         <section className="composer-card" aria-labelledby="content-heading">
@@ -384,7 +413,7 @@ export function Composer({ workspace, channels, groups, providers, media: initia
             <article key={channel.id} className="preview-card" data-provider={channel.provider}>
               <header>
                 <span className="channel-avatar" data-provider={channel.provider} aria-hidden="true">{channel.name.slice(0, 1)}</span>
-                <div><strong>{channel.name}</strong><span>{info?.name ?? channel.provider} · now</span></div>
+                <div><strong>{channel.name}</strong><span>{info?.name ?? channel.provider} · now{visibilityOf(channel) ? ` · ${visibilityOf(channel)}` : ''}</span></div>
               </header>
               <p className="post-content">{text || <span className="muted-line">Nothing written yet.</span>}</p>
               {shown.length > 0 && (

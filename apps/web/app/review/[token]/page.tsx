@@ -25,7 +25,7 @@ export default async function ClientReview({ params, searchParams }: {
           </div>
         ))}
         {review.asset && <img src={`/review/${token}/image`} alt="Image attached to the draft" />}
-        <p>{review.channels.map(({ provider, name }) => `${getProvider(provider)?.name ?? provider} · ${name}`).join(', ')}</p>
+        <p>{review.channels.map(({ provider, name, visibility }) => `${getProvider(provider)?.name ?? provider} · ${name}${visibility ? ` (${visibility})` : ''}`).join(', ')}</p>
       </article>
       {review.comments.length > 0 && <section>
         <h2>Feedback</h2>

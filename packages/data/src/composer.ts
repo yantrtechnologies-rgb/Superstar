@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { uploadPostAsset } from './assets';
 import { prisma } from './client';
 import { findNextPostingSlot } from './next-slot';
-import { postFormats, ProviderConfigurationError, type PostFormat } from './provider-contract';
+import { channelFormats, isVideoVisibility, ProviderConfigurationError, type ChannelFormat } from './provider-contract';
 import { getProvider, providers as providersForComposer } from './providers';
 import { canApprovePosts, canWritePosts } from './publishing';
 import { WorkspaceAccessError } from './workspaces';
@@ -24,7 +24,7 @@ export const composerInput = z.object({
   channelIds: z.array(uuid).max(20),
   content: z.string().max(10_000),
   overrides: z.record(uuid, z.string().max(10_000)).default({}),
-  formats: z.record(uuid, z.enum(postFormats)).default({}),
+  formats: z.record(uuid, z.enum(channelFormats)).default({}),
   thread: z.array(threadItemSchema).max(25).default([]),
   mediaIds: z.array(uuid).max(10).default([]),
   tagIds: z.array(uuid).max(20).default([]),
@@ -45,9 +45,17 @@ export function revisionOverrides(value: Prisma.JsonValue): Record<string, strin
   return z.record(z.string(), z.string()).safeParse(value).data ?? {};
 }
 
-/** Per-channel Reel/Story choices of a revision; channels not listed get a normal post. */
-export function revisionFormats(value: Prisma.JsonValue): Record<string, PostFormat> {
-  return z.record(z.string(), z.enum(postFormats)).safeParse(value).data ?? {};
+/** Per-channel Reel/Story or video visibility choices of a revision; channels not listed get a normal post. */
+export function revisionFormats(value: Prisma.JsonValue): Record<string, ChannelFormat> {
+  return z.record(z.string(), z.enum(channelFormats)).safeParse(value).data ?? {};
+}
+
+/** "Public", "Unlisted" or "Private" for a channel whose network has that setting, so approvers see what they approve. */
+export function visibilityLabel(provider: string, format?: ChannelFormat) {
+  const fallback = getProvider(provider)?.defaultVisibility?.();
+  if (!fallback) return null;
+  const value = format && isVideoVisibility(format) ? format : fallback;
+  return value[0]!.toUpperCase() + value.slice(1);
 }
 
 /** Ordered media for a revision; legacy revisions only have assetId. */
@@ -64,7 +72,7 @@ async function member(tx: Prisma.TransactionClient, userId: string, slug: string
 /** Per-channel problems for a draft; empty when every selected channel can publish it. */
 export async function checkComposer(
   tx: Prisma.TransactionClient, workspaceId: string,
-  draft: { channelIds: string[]; content: string; overrides: Record<string, string>; thread: ThreadItem[]; mediaIds: string[]; formats?: Record<string, PostFormat> },
+  draft: { channelIds: string[]; content: string; overrides: Record<string, string>; thread: ThreadItem[]; mediaIds: string[]; formats?: Record<string, ChannelFormat> },
 ) {
   const [channels, media] = await Promise.all([
     tx.channel.findMany({ where: { workspaceId, id: { in: draft.channelIds } }, select: { id: true, name: true, provider: true } }),
@@ -82,7 +90,9 @@ export async function checkComposer(
     const hasImage = first?.startsWith('image/') ?? false;
     const hasVideo = first?.startsWith('video/') ?? false;
     const format = draft.formats?.[channel.id] ?? 'post';
-    if (format !== 'post' && !provider.formats?.includes(format)) problems.push(`${channel.name}: ${provider.name} can't publish a ${format}.`);
+    if (isVideoVisibility(format)) {
+      if (!provider.defaultVisibility) problems.push(`${channel.name}: ${provider.name} has no ${format} setting.`);
+    } else if (format !== 'post' && !provider.formats?.includes(format)) problems.push(`${channel.name}: ${provider.name} can't publish a ${format}.`);
     if (format === 'reel' && !hasVideo) problems.push(`${channel.name}: a Reel needs an MP4 video as the first media file.`);
     if (format === 'story' && !hasImage && !hasVideo) problems.push(`${channel.name}: a Story needs a photo or video.`);
     if (provider.requiresImage && !hasImage && !(provider.acceptsVideo && hasVideo)) {
@@ -370,6 +380,6 @@ export function mediaFile(userId: string, slug: string, id: string) {
 export function composerProviders() {
   return Object.fromEntries(Object.entries(providersForComposer).map(([id, p]) => [id, {
     name: p.name, textLimit: p.textLimit, imageCaptionLimit: p.imageCaptionLimit, maxImages: p.maxImages ?? 1, splitsLongText: Boolean(p.splitsLongText),
-    formats: [...(p.formats ?? [])], thread: Boolean(p.reply), requiresImage: Boolean(p.requiresImage), requiresVideo: Boolean(p.requiresVideo), acceptsVideo: Boolean(p.acceptsVideo),
+    formats: [...(p.formats ?? [])], defaultVisibility: p.defaultVisibility?.() ?? null, thread: Boolean(p.reply), requiresImage: Boolean(p.requiresImage), requiresVideo: Boolean(p.requiresVideo), acceptsVideo: Boolean(p.acceptsVideo),
   }]));
 }

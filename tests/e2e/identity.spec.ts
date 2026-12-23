@@ -253,6 +253,15 @@ test('connect YouTube and X through their OAuth callbacks and enable destination
     await composePost(page, path, 'Connector destination verification', []);
     await expect(composerChannel(page, /Fixture YouTube/)).toBeEnabled();
     await expect(composerChannel(page, /@fixture_x/)).toBeEnabled();
+
+    // Only YouTube asks who can watch; the choice is saved with the draft and shown to approvers.
+    await composerChannel(page, /@fixture_x/).click();
+    await expect(page.getByLabel(/^Who can watch on/)).toHaveCount(0);
+    await composerChannel(page, /Fixture YouTube/).click();
+    await expect(page.getByLabel(/^Who can watch on/)).toHaveValue('private');
+    await page.getByLabel(/^Who can watch on/).selectOption('unlisted');
+    await page.getByRole('button', { name: 'Save draft' }).click();
+    await expect(page.getByText(/^Channels: .*Fixture YouTube.* \(Unlisted\)/)).toBeVisible();
   } finally {
     await prisma.workspace.delete({ where: { id: workspace.id } });
     await prisma.user.delete({ where: { email } });

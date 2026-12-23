@@ -706,8 +706,8 @@ button[aria-busy='true'] { cursor: progress; opacity: .85; }
 .composer-card h2 { margin: 0 !important; font-size: 1rem; }
 .composer-card-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .6rem; margin-bottom: .8rem; }
 .composer-inline { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
-.composer-inline select, .composer-row select { width: auto !important; }
-.composer-row { display: flex; align-items: center; gap: .75rem; }
+.composer-inline select, .composer-row select { width: auto !important; max-width: 100%; }
+.composer-row { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; }
 .channel-picker { display: flex; flex-wrap: wrap; gap: .5rem; }
 .workspace-shell button.channel-pick { gap: .5rem; padding: .35rem .75rem .35rem .35rem; border-radius: 999px; background: var(--bg-raised); color: var(--muted); font-weight: 600; box-shadow: none; }
 .workspace-shell button.channel-pick .channel-avatar { width: 1.9rem; height: 1.9rem; font-size: .7rem; opacity: .55; filter: grayscale(.7); }

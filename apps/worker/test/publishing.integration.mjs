@@ -413,6 +413,52 @@ test('LinkedIn OAuth binds one-time state to its actor and refreshes encrypted c
   }
 });
 
+test('a YouTube post uploads with the visibility chosen for it', async () => {
+  const { loadComposerPost, providers, ProviderConfigurationError, saveComposerPost, beginYouTubeConnection, completeYouTubeConnection } = await import('@cadencedesk/data');
+  const owner = await prisma.user.create({ data: { email: 'youtube-' + crypto.randomUUID() + '@example.invalid' } });
+  const workspace = await createWorkspace(owner.id, 'YouTube Fixture', 'UTC');
+  Object.assign(process.env, {
+    YOUTUBE_CLIENT_ID: 'fixture-client', YOUTUBE_CLIENT_SECRET: 'fixture-secret', APP_URL: 'http://127.0.0.1:3930',
+    TOKEN_ENCRYPTION_KEY: Buffer.alloc(32, 0x27).toString('base64'),
+  });
+  const originalFetch = globalThis.fetch;
+  const uploads = [];
+  globalThis.fetch = async (input, init) => {
+    const url = new URL(input);
+    if (url.href === 'https://oauth2.googleapis.com/token') return Response.json({ access_token: 'fixture-access', refresh_token: 'fixture-refresh', expires_in: 3600 });
+    if (url.pathname === '/youtube/v3/channels') return Response.json({ items: [{ id: 'UCfixture', snippet: { title: 'Fixture channel' } }] });
+    if (url.pathname === '/upload/youtube/v3/videos' && init.method === 'POST') {
+      uploads.push(JSON.parse(init.body).status.privacyStatus);
+      return new Response(null, { headers: { location: 'https://www.googleapis.com/upload/session' } });
+    }
+    if (url.pathname === '/upload/session') return Response.json({ id: 'fixture-video' });
+    throw new Error('Unexpected request: ' + url);
+  };
+  try {
+    const state = new URL(await beginYouTubeConnection(owner.id, workspace.slug)).searchParams.get('state');
+    await completeYouTubeConnection(owner.id, state, 'fixture-code');
+    const channel = await prisma.channel.findFirstOrThrow({ where: { workspaceId: workspace.id, provider: 'youtube' } });
+    const video = { bytes: new Uint8Array([1]), type: 'video/mp4' };
+    for (const format of ['public', 'unlisted', 'private', undefined, 'post']) {
+      const result = await providers.youtube.publish(workspace.slug, channel, 'nonce', 'Title', video, [video], { format });
+      assert.equal(result.kind, 'published');
+    }
+    assert.deepEqual(uploads, ['public', 'unlisted', 'private', 'private', 'private']);
+
+    const draft = { content: 'Launch video', channelIds: [channel.id], intent: 'draft' };
+    const saved = await saveComposerPost(owner.id, workspace.slug, { ...draft, formats: { [channel.id]: 'unlisted' } });
+    assert.deepEqual((await loadComposerPost(owner.id, workspace.slug, saved.postId)).formats, { [channel.id]: 'unlisted' });
+    const discord = await prisma.channel.create({ data: { workspaceId: workspace.id, provider: 'discord', externalId: ids.good, name: 'news' } });
+    await assert.rejects(saveComposerPost(owner.id, workspace.slug, {
+      ...draft, channelIds: [discord.id], formats: { [discord.id]: 'public' }, intent: 'review',
+    }), (error) => error instanceof ProviderConfigurationError && /no public setting/.test(error.message));
+  } finally {
+    globalThis.fetch = originalFetch;
+    await prisma.workspace.delete({ where: { id: workspace.id } });
+    await prisma.user.delete({ where: { id: owner.id } });
+  }
+});
+
 test('shared posting slots handle DST gaps, repeated hours and occupied minutes', () => {
   const tz = 'America/New_York';
   const gap = [{ weekday: 7, minute: 150 }];
