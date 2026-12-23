@@ -2,16 +2,23 @@
 
 import { workspaceSlug } from '@cadencedesk/contracts';
 import {
-  attachCreditPaymentLink, canManageTeam, creditPackIds, creditPacks, findMembership, prisma, startCreditPurchase, withGst,
+  attachCreditPaymentLink, canManageTeam, creditPackIds, creditPackPrice, findMembership, prisma, startCreditPurchase, withTax,
   type CreditPackId,
 } from '@cadencedesk/data';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { z } from 'zod';
 import { chosenPlanCookie } from '../../../../lib/chosen-plan';
+import { parseCurrency } from '../../../../lib/currency';
 import { requireUser } from '../../../../lib/require-user';
-import { cancelRazorpaySubscription, createCreditPaymentLink, createRazorpayCheckout, razorpayBilling } from '../../../../lib/razorpay-billing';
+import { cancelRazorpaySubscription, createCreditPaymentLink, createRazorpayCheckout, dollarBilling, razorpayBilling } from '../../../../lib/razorpay-billing';
 import { createSubscriptionCheckout, interval, paidPlan, stripeBilling } from '../../../../lib/stripe-billing';
+
+/** The currency shown next to the button that was pressed; dollars only while dollar plans are set up. */
+function formCurrency(form: FormData) {
+  const currency = parseCurrency(form.get('currency'));
+  return currency === 'USD' && !dollarBilling() ? null : currency;
+}
 
 export async function razorpayBillingAction(form: FormData) {
   const user = await requireUser();
@@ -30,8 +37,9 @@ export async function razorpayBillingAction(form: FormData) {
     } else {
       const plan = paidPlan.safeParse(form.get('plan'));
       const period = interval.safeParse(form.get('period'));
-      if (plan.success && period.success) {
-        url = await createRazorpayCheckout(billing, user.id, member.workspace.id, plan.data, period.data);
+      const currency = formCurrency(form);
+      if (plan.success && period.success && currency) {
+        url = await createRazorpayCheckout(billing, user.id, member.workspace.id, plan.data, period.data, currency);
         if (url) (await cookies()).delete(chosenPlanCookie);
       }
     }
@@ -48,11 +56,13 @@ export async function buyCreditsAction(form: FormData) {
   const path = '/app/' + slug.data + '/billing';
   const billing = razorpayBilling();
   const pack = z.enum(creditPackIds as [CreditPackId, ...CreditPackId[]]).safeParse(form.get('pack'));
-  if (!billing || !pack.success) redirect(path + '?status=unavailable');
+  const currency = formCurrency(form);
+  if (!billing || !pack.success || !currency) redirect(path + '?status=unavailable');
   let url: string | null = null;
   try {
-    const amountPaise = withGst(creditPacks[pack.data].priceInr) * 100;
-    const purchase = await startCreditPurchase(user.id, slug.data, pack.data, amountPaise);
+    // In paise or cents.
+    const amount = withTax(creditPackPrice(pack.data, currency), currency) * 100;
+    const purchase = await startCreditPurchase(user.id, slug.data, pack.data, amount, currency);
     const link = await createCreditPaymentLink(billing, purchase);
     await attachCreditPaymentLink(purchase.id, link.id, link.url);
     url = link.url;

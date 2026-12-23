@@ -191,6 +191,12 @@ Razorpay works alongside Stripe on **Usage and billing**. Set `APP_MODE=hosted`,
 
 Owners and admins choose a plan and are sent to Razorpay's hosted subscription page. The webhook verifies `X-Razorpay-Signature` over the raw body, ignores repeated `x-razorpay-event-id` values and re-reads the subscription from Razorpay before saving its status. **Cancel at end of billing cycle** cancels through the API. Test keys (`rzp_test_`) work immediately; live keys (`rzp_live_`) also require `RAZORPAY_ALLOW_LIVE=true` and an HTTPS `APP_URL`. Apply the database migration with `pnpm db:migrate` after updating.
 
+### Dollar prices for customers outside India
+
+First ask Razorpay to activate international payments, including recurring card payments. Then create three monthly Razorpay Plans in USD with the prices in `planCatalog` (`packages/data/src/plans.ts`: Creator $15, Team $35, Agency $79) and set `RAZORPAY_PLAN_CREATOR_MONTHLY_USD`, `RAZORPAY_PLAN_TEAM_MONTHLY_USD` and `RAZORPAY_PLAN_AGENCY_MONTHLY_USD`. Dollar prices, for plans and AI credit packs, appear only when all three are set. On the AWS server they live in the plain parameter `/superstar/razorpay-usd-env`, one `KEY=value` per line; redeploy after changing it.
+
+The website picks rupees or dollars from the device's time zone, visitors can switch, and the choice is kept in the `superstar_currency` cookie. No GST is added to dollar prices.
+
 ## Facebook Pages and Instagram connections
 
 Set `META_APP_ID`, `META_APP_SECRET`, `META_GRAPH_VERSION` and `TOKEN_ENCRYPTION_KEY` in the web environment. Register `APP_URL/api/connect/meta` as an exact valid OAuth redirect URI in your Meta app. Use HTTPS for a deployed site and verify Meta's permitted local development URL settings. Keep the app secret on the server.

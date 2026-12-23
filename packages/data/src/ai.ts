@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { type AiKind, type Prisma } from '@prisma/client';
 import { AssetStorageError, assetStorageConfigured, readVideo, uploadVideo } from './assets';
 import { prisma } from './client';
+import type { Currency } from './plans';
 import { canWritePosts } from './publishing';
 import { WorkspaceAccessError } from './workspaces';
 
@@ -136,21 +137,26 @@ export async function queueAiJob(
   return queueStudioJob(userId, slug, { kind, prompt: text, requestId }, confirmedCredits);
 }
 
-/** AI credit packs (prices in rupees before GST; GST is added at checkout). */
+/** AI credit packs: rupee prices are before GST (added at checkout); dollar prices are for customers outside India. */
 export const creditPacks = {
-  starter: { name: 'Starter', credits: 100, priceInr: 199 },
-  growth: { name: 'Growth', credits: 500, priceInr: 799 },
-  pro: { name: 'Pro', credits: 1500, priceInr: 1999 },
+  starter: { name: 'Starter', credits: 100, priceInr: 199, priceUsd: 3 },
+  growth: { name: 'Growth', credits: 500, priceInr: 799, priceUsd: 12 },
+  pro: { name: 'Pro', credits: 1500, priceInr: 1999, priceUsd: 29 },
 } as const;
 export type CreditPackId = keyof typeof creditPacks;
 export const creditPackIds = Object.keys(creditPacks) as CreditPackId[];
 
-/** Records a pending pack purchase for the workspace; the caller attaches the Razorpay payment link. */
-export async function startCreditPurchase(userId: string, slug: string, pack: CreditPackId, amountPaise: number) {
+/** A pack's price before tax, in whole rupees or dollars. */
+export function creditPackPrice(pack: CreditPackId, currency: Currency) {
+  return currency === 'USD' ? creditPacks[pack].priceUsd : creditPacks[pack].priceInr;
+}
+
+/** Records a pending pack purchase (amount in paise or cents); the caller attaches the Razorpay payment link. */
+export async function startCreditPurchase(userId: string, slug: string, pack: CreditPackId, amountPaise: number, currency: Currency) {
   const membership = await prisma.membership.findFirst({ where: { userId, workspace: { slug } }, include: { workspace: true } });
   if (!membership || !['OWNER', 'ADMIN'].includes(membership.role)) throw new WorkspaceAccessError('Only owners and admins can buy credits.');
   return prisma.creditPurchase.create({
-    data: { workspaceId: membership.workspaceId, userId, pack, credits: creditPacks[pack].credits, amountPaise },
+    data: { workspaceId: membership.workspaceId, userId, pack, credits: creditPacks[pack].credits, amountPaise, currency },
     include: { workspace: { select: { slug: true, name: true } } },
   });
 }
@@ -163,12 +169,13 @@ export function attachCreditPaymentLink(id: string, paymentLinkId: string, short
  * Grants a paid pack exactly once. Safe to call from both the payment redirect and the webhook: the credit entry
  * reference is unique, and the purchase row is only moved to "paid" once.
  */
-export async function completeCreditPurchase(paymentLinkId: string, paymentId: string | null, amountPaidPaise: number) {
+export async function completeCreditPurchase(paymentLinkId: string, paymentId: string | null, amountPaid: number, currency: string) {
   return prisma.$transaction(async (tx) => {
     const purchase = await tx.creditPurchase.findUnique({ where: { paymentLinkId } });
     if (!purchase) return null;
     if (purchase.status === 'paid') return purchase;
-    if (amountPaidPaise < purchase.amountPaise) throw new Error('Paid amount is lower than the pack price.');
+    if (currency !== purchase.currency) throw new Error('The payment is in a different currency from the pack.');
+    if (amountPaid < purchase.amountPaise) throw new Error('Paid amount is lower than the pack price.');
     const claimed = await tx.creditPurchase.updateMany({
       where: { id: purchase.id, status: { not: 'paid' } }, data: { status: 'paid', paymentId, paidAt: new Date() },
     });

@@ -1,17 +1,21 @@
-import { GST_RATE, planCatalog, planFeatures, planIds, withGst } from '@cadencedesk/data';
+import { formatMoney, GST_RATE, planCatalog, planFeatures, planIds, planPrice, withGst } from '@cadencedesk/data';
 import Link from 'next/link';
+import { dollarBilling } from '../../lib/razorpay-billing';
+import { CurrencyButton } from '../currency-button';
 import { PublicFooter } from '../public-footer';
 
 export const metadata = {
   title: 'Pricing',
-  description: 'Superstar plans in Indian rupees: start free with one channel, or schedule to up to 10 channels with your team and clients.',
+  description: 'Superstar plans: start free with one channel, or schedule to up to 10 channels with your team and clients.',
 };
 
-const inr = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 });
+// Whether dollar plans are set up is a server setting, so the page is made per request.
+export const dynamic = 'force-dynamic';
+
 const gstPercent = Math.round(GST_RATE * 100);
 
 const faqs: [string, string][] = [
-  ['Is GST included?', `No. Prices are shown before GST, and ${gstPercent}% GST is added at checkout. For example, Creator is ${inr.format(1000)} + GST = ${inr.format(withGst(1000))} a month.`],
+  ['Is GST included?', `No. Prices are shown before GST, and ${gstPercent}% GST is added at checkout. For example, Creator is ${formatMoney(planPrice('creator', 'INR'), 'INR')} + GST = ${formatMoney(withGst(planPrice('creator', 'INR')), 'INR')} a month.`],
   ['How do I pay?', 'Plans are billed monthly through Razorpay with a card or a bank e-mandate, and renew automatically each month. AI credit packs are one-time payments and also accept net banking.'],
   ['Can I change or cancel my plan?', 'Yes. Cancel any time from the Billing page and you keep your plan until the end of the month you paid for. To change plans, cancel and subscribe to the new plan, or contact us and we will switch it for you. See the refund and cancellation policy for details.'],
   ['What counts as a channel?', 'Each connected account is one channel: a Facebook Page, an Instagram account, a LinkedIn profile or page, a YouTube channel, an X account, a Telegram channel, a Discord channel or a reminder channel for a Facebook profile or Group.'],
@@ -19,7 +23,15 @@ const faqs: [string, string][] = [
   ['Do I need my own developer accounts?', 'No. You sign in to each network with your own account and Superstar handles the rest.'],
 ];
 
+const dollarFaqs: [string, string][] = [
+  ['Is tax included?', 'Dollar prices are for customers outside India and Superstar adds no GST to them. Your bank may add its own fees or local taxes.'],
+  ['How do I pay?', 'Plans are billed monthly in US dollars through Razorpay by card, and renew automatically each month. AI credit packs are one-time card payments.'],
+];
+
 export default function PricingPage() {
+  const dollars = dollarBilling();
+  // With dollar plans set up, both prices are on the page and CSS shows the visitor's own (see .in-usd in globals.css).
+  const rupeeClass = dollars ? ' in-inr' : '';
   return (
     <main className="public-home pricing-page">
       <nav className="public-nav" aria-label="Main navigation">
@@ -29,6 +41,12 @@ export default function PricingPage() {
       <header className="pricing-hero">
         <h1>Simple plans for every team</h1>
         <p>Schedule posts to Facebook, Instagram, LinkedIn, YouTube, X, Telegram and Discord from one calendar. Start free, upgrade when you need more channels.</p>
+        {dollars && (
+          <>
+            <p className="in-inr">Prices in Indian rupees. Outside India? <CurrencyButton to="USD">Show US dollars</CurrencyButton></p>
+            <p className="in-usd">Prices in US dollars, for customers outside India. In India? <CurrencyButton to="INR">Show rupees</CurrencyButton></p>
+          </>
+        )}
       </header>
       <div className="pricing-grid">
         {planIds.map((id) => {
@@ -38,11 +56,20 @@ export default function PricingPage() {
               {id === 'team' && <span className="pricing-badge">Most popular</span>}
               <h2 id={`plan-${id}`}>{plan.name}</h2>
               <p className="pricing-tagline">{plan.tagline}</p>
-              <p className="pricing-price">
-                <strong>{plan.monthlyInr ? inr.format(plan.monthlyInr) : '₹0'}</strong>
+              <p className={'pricing-price' + rupeeClass}>
+                <strong>{formatMoney(plan.monthlyInr, 'INR')}</strong>
                 <span>{plan.monthlyInr ? ' / month + GST' : ' forever'}</span>
               </p>
-              <p className="pricing-gst">{plan.monthlyInr ? `${inr.format(withGst(plan.monthlyInr))} a month including ${gstPercent}% GST` : 'No card needed'}</p>
+              <p className={'pricing-gst' + rupeeClass}>{plan.monthlyInr ? `${formatMoney(withGst(plan.monthlyInr), 'INR')} a month including ${gstPercent}% GST` : 'No card needed'}</p>
+              {dollars && (
+                <>
+                  <p className="pricing-price in-usd">
+                    <strong>{formatMoney(plan.monthlyUsd, 'USD')}</strong>
+                    <span>{plan.monthlyUsd ? ' / month' : ' forever'}</span>
+                  </p>
+                  <p className="pricing-gst in-usd">{plan.monthlyUsd ? 'No GST added' : 'No card needed'}</p>
+                </>
+              )}
               <ul className="pricing-limits">
                 <li><strong>{plan.channels}</strong> {plan.channels === 1 ? 'channel' : 'channels'}</li>
                 <li><strong>{plan.seats}</strong> {plan.seats === 1 ? 'user' : 'team members'}</li>
@@ -59,8 +86,15 @@ export default function PricingPage() {
       </div>
       <section className="pricing-faq">
         <h2>Frequently asked questions</h2>
-        {faqs.map(([q, a]) => (
-          <details key={q}>
+        {dollars && dollarFaqs.map(([q, a]) => (
+          <details key={'usd ' + q} className="in-usd">
+            <summary>{q}</summary>
+            <p>{a}</p>
+          </details>
+        ))}
+        {faqs.map(([q, a], index) => (
+          // The first two answers are about rupee payments; dollar visitors see their own versions above.
+          <details key={q} className={index < 2 ? rupeeClass.trim() : undefined}>
             <summary>{q}</summary>
             <p>{a}</p>
           </details>

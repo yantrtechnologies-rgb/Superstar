@@ -68,6 +68,15 @@ if [ -n "$MOBILEENV" ]; then
     case "$key" in ANDROID_APP_CERT_SHA256|APPLE_TEAM_ID) sed -i "/^$key=/d" $ENVFILE; printf '%s\n' "$line" >> $ENVFILE;; esac
   done <<< "$MOBILEENV"
 fi
+# US dollar plans (IDs, not secret): RAZORPAY_PLAN_CREATOR_MONTHLY_USD, ..._TEAM_... and ..._AGENCY_..., one KEY=value per
+# line in /superstar/razorpay-usd-env. The website shows dollar prices once all three are set.
+USDENV=$(aws ssm get-parameter --region $REGION --name /superstar/razorpay-usd-env --query Parameter.Value --output text 2>/dev/null || true)
+if [ -n "$USDENV" ]; then
+  while IFS= read -r line; do
+    line=${line%$'\r'}; key=${line%%=*}
+    case "$key" in RAZORPAY_PLAN_CREATOR_MONTHLY_USD|RAZORPAY_PLAN_TEAM_MONTHLY_USD|RAZORPAY_PLAN_AGENCY_MONTHLY_USD) sed -i "/^$key=/d" $ENVFILE; printf '%s\n' "$line" >> $ENVFILE;; esac
+  done <<< "$USDENV"
+fi
 # Push notifications to the mobile apps: the Firebase service account JSON (encrypted, uploaded by the operator) is
 # stored base64-encoded in the settings file so it stays on one line.
 FCMSA=$(aws ssm get-parameter --region $REGION --name /superstar/fcm-service-account --with-decryption --query Parameter.Value --output text 2>/dev/null || true)

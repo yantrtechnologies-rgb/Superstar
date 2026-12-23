@@ -3,6 +3,7 @@ import { Plus_Jakarta_Sans } from 'next/font/google';
 import type { ReactNode } from 'react';
 import { AppBridge } from './app-bridge';
 import { siteUrl } from './company';
+import { currencyMark } from '../lib/currency';
 import './globals.css';
 
 const sans = Plus_Jakarta_Sans({ subsets: ['latin'], variable: '--font-sans', display: 'swap' });
@@ -34,9 +35,9 @@ const nativeAppMark = "try{if(window.Capacitor&&window.Capacitor.isNativePlatfor
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    // The script above may add an attribute to <html> before React starts.
+    // The scripts above may add attributes to <html> before React starts.
     <html lang="en" className={sans.variable} suppressHydrationWarning>
-      <body><script dangerouslySetInnerHTML={{ __html: nativeAppMark }} />{children}<AppBridge /></body>
+      <body><script dangerouslySetInnerHTML={{ __html: nativeAppMark + currencyMark }} />{children}<AppBridge /></body>
     </html>
   );
 }

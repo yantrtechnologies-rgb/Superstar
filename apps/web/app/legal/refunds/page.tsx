@@ -15,9 +15,9 @@ export default function Refunds() {
         <div><Link href="/legal/privacy">Privacy</Link><Link href="/legal/terms">Terms</Link></div>
       </nav>
       <article>
-        <p className="legal-kicker">Effective 30 November 2026</p>
+        <p className="legal-kicker">Effective 23 December 2026</p>
         <h1>Refund and Cancellation Policy</h1>
-        <p>Superstar is operated by {company.legalName}. Paid plans are billed monthly in Indian rupees through Razorpay, and GST is added at checkout.</p>
+        <p>Superstar is operated by {company.legalName}. Paid plans are billed monthly through Razorpay: in Indian rupees with GST added at checkout for customers in India, or in US dollars where offered to customers outside India.</p>
 
         <h2>Cancelling a subscription</h2>
         <p>You can cancel at any time from the <strong>Usage and billing</strong> page in your workspace, or by emailing us. Cancellation stops the next renewal. Your plan stays active until the end of the month you have already paid for, and the workspace then moves to the Free plan. Your posts, media and channels are not deleted when you cancel.</p>

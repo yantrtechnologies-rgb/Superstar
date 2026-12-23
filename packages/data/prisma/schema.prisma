@@ -814,7 +814,9 @@ model CreditPurchase {
   userId        String?   @map("user_id") @db.Uuid
   pack          String
   credits       Int
+  /// In the smallest unit of the currency: paise for INR, cents for USD.
   amountPaise   Int       @map("amount_paise")
+  currency      String    @default("INR")
   paymentLinkId String?   @unique @map("payment_link_id")
   shortUrl      String?   @map("short_url")
   status        String    @default("created")

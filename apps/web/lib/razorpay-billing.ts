@@ -1,5 +1,5 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
-import { completeCreditPurchase, prisma } from '@cadencedesk/data';
+import { completeCreditPurchase, currencies, prisma, type Currency } from '@cadencedesk/data';
 import { z } from 'zod';
 import { interval, paidPlan } from './stripe-billing';
 
@@ -35,13 +35,28 @@ export function razorpayBilling() {
 
 type Billing = NonNullable<ReturnType<typeof razorpayBilling>>;
 
-/** Plans configured as RAZORPAY_PLAN_<PLAN>_<INTERVAL>=plan_xxx. Duplicated plan IDs disable the catalog. */
+/**
+ * Plans configured as RAZORPAY_PLAN_<PLAN>_<INTERVAL>=plan_xxx (rupees) and RAZORPAY_PLAN_<PLAN>_MONTHLY_USD=plan_xxx
+ * (dollars, for customers outside India). Duplicated plan IDs disable the catalog.
+ */
 export function razorpayPlans() {
-  const configured = paidPlan.options.flatMap((plan) => interval.options.flatMap((period) => {
-    const id = process.env[`RAZORPAY_PLAN_${plan.toUpperCase()}_${period.toUpperCase()}`];
-    return id && /^plan_[A-Za-z0-9]+$/.test(id) ? [{ plan, period, id }] : [];
-  }));
+  const configured = paidPlan.options.flatMap((plan) => interval.options.flatMap((period) => currencies.flatMap((currency) => {
+    const id = process.env[`RAZORPAY_PLAN_${plan.toUpperCase()}_${period.toUpperCase()}${currency === 'USD' ? '_USD' : ''}`];
+    return id && /^plan_[A-Za-z0-9]+$/.test(id) ? [{ plan, period, currency, id }] : [];
+  })));
   return new Set(configured.map(({ id }) => id)).size === configured.length ? configured : [];
+}
+
+/** Dollar prices are offered only once every paid plan has a dollar plan in Razorpay. */
+export function dollarBilling() {
+  if (!razorpayBilling()) return false;
+  const ready = razorpayPlans().filter((entry) => entry.currency === 'USD' && entry.period === 'monthly');
+  return paidPlan.options.every((plan) => ready.some((entry) => entry.plan === plan));
+}
+
+/** The currency a Razorpay plan charges in; plans no longer in the settings count as rupees. */
+export function razorpayPlanCurrency(planId: string): Currency {
+  return razorpayPlans().find((entry) => entry.id === planId)?.currency ?? 'INR';
 }
 
 async function call(billing: Billing, method: 'GET' | 'POST', path: string, body?: unknown) {
@@ -64,9 +79,9 @@ async function call(billing: Billing, method: 'GET' | 'POST', path: string, body
 
 /** Creates (or reuses) a Razorpay subscription for the workspace and returns its hosted payment link. */
 export async function createRazorpayCheckout(
-  billing: Billing, actorId: string, workspaceId: string, plan: PaidPlan, period: Interval,
+  billing: Billing, actorId: string, workspaceId: string, plan: PaidPlan, period: Interval, currency: Currency,
 ) {
-  const choice = razorpayPlans().find((entry) => entry.plan === plan && entry.period === period);
+  const choice = razorpayPlans().find((entry) => entry.plan === plan && entry.period === period && entry.currency === currency);
   if (!choice) return null;
   return prisma.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT id FROM workspaces WHERE id = ${workspaceId}::uuid FOR UPDATE`;
@@ -156,27 +171,32 @@ const paymentLink = z.object({
   status: z.string(),
   amount: z.number().int(),
   amount_paid: z.number().int().nullish(),
+  currency: z.string().nullish(),
   reference_id: z.string().nullish(),
   payments: z.array(z.object({ payment_id: z.string(), status: z.string().nullish() })).nullish(),
 });
 
 /** Creates a hosted Razorpay payment page for an AI credit pack; returns its link. */
 export async function createCreditPaymentLink(
-  billing: Billing, purchase: { id: string; amountPaise: number; credits: number; pack: string; workspace: { slug: string; name: string } },
+  billing: Billing, purchase: { id: string; amountPaise: number; currency: string; credits: number; pack: string; workspace: { slug: string; name: string } },
 ) {
+  const dollars = purchase.currency === 'USD';
   const created = paymentLink.parse(await call(billing, 'POST', '/payment_links', {
     amount: purchase.amountPaise,
-    currency: 'INR',
+    currency: purchase.currency,
     accept_partial: false,
     reference_id: purchase.id,
-    description: `Superstar AI credits: ${purchase.credits} credits for ${purchase.workspace.name} (incl. 18% GST)`.slice(0, 2048),
+    description: `Superstar AI credits: ${purchase.credits} credits for ${purchase.workspace.name}${dollars ? '' : ' (incl. 18% GST)'}`.slice(0, 2048),
     notes: { purchase_id: purchase.id, pack: purchase.pack },
     callback_url: `${billing.origin}/app/${purchase.workspace.slug}/billing/credits-return`,
     callback_method: 'get',
     expire_by: Math.floor(Date.now() / 1000) + 60 * 60,
     // Offer UPI (scan-to-pay QR on desktop, UPI apps on mobile) alongside cards, net banking and wallets.
     // Card EMI too: Razorpay only shows it when the amount reaches a bank's minimum (1,500 and up).
-    options: { checkout: { method: { upi: '1', card: '1', netbanking: '1', wallet: '1', emi: '1' } } },
+    // Those are Indian payment methods: dollar payments are by card.
+    options: { checkout: { method: dollars
+      ? { upi: '0', card: '1', netbanking: '0', wallet: '0', emi: '0' }
+      : { upi: '1', card: '1', netbanking: '1', wallet: '1', emi: '1' } } },
   }));
   if (!created.short_url) throw new Error('Razorpay did not return a payment link');
   return { id: created.id, url: created.short_url };
@@ -188,7 +208,7 @@ export async function settleCreditPaymentLink(billing: Billing, linkId: string) 
   const link = paymentLink.parse(await call(billing, 'GET', `/payment_links/${linkId}`));
   if (link.status !== 'paid') return null;
   const paymentId = link.payments?.find((p) => p.status === 'captured')?.payment_id ?? link.payments?.[0]?.payment_id ?? null;
-  return completeCreditPurchase(link.id, paymentId, link.amount_paid ?? 0);
+  return completeCreditPurchase(link.id, paymentId, link.amount_paid ?? 0, link.currency ?? 'INR');
 }
 
 /** Verifies the signature Razorpay appends to the payment-link return URL. */

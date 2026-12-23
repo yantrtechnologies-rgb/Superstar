@@ -15,7 +15,7 @@ export default function Terms() {
         <div><Link href="/legal/privacy">Privacy</Link><Link href="/legal/data-deletion">Delete data</Link></div>
       </nav>
       <article>
-        <p className="legal-kicker">Effective 30 November 2026</p>
+        <p className="legal-kicker">Effective 23 December 2026</p>
         <h1>Terms of Service</h1>
         <p>These terms govern access to Superstar, a service operated by {company.legalName} (CIN {company.cin}), {company.address} (&ldquo;we&rdquo;, &ldquo;us&rdquo;). By using the service, you agree to these terms and confirm that you are able to enter into them.</p>
 
@@ -35,7 +35,7 @@ export default function Terms() {
         <p>You retain ownership of your content and grant Superstar the limited permission required to store, process and transmit it as you direct. You are responsible for reviewing schedules, destinations and approvals before publication.</p>
 
         <h2>Plans, payments and cancellation</h2>
-        <p>Paid plans are billed monthly in Indian rupees through Razorpay, with GST added, and renew automatically until cancelled. Plan limits and prices are shown on the <Link href="/pricing">pricing page</Link>. You can cancel at any time and keep the plan until the end of the paid month. Refunds follow our <Link href="/legal/refunds">refund and cancellation policy</Link>. We may change prices with at least 30 days&apos; notice; a change applies from your next billing month.</p>
+        <p>Paid plans are billed monthly through Razorpay, in Indian rupees with GST added for customers in India, or in US dollars where offered to customers outside India, and renew automatically until cancelled. Plan limits and prices are shown on the <Link href="/pricing">pricing page</Link>. You can cancel at any time and keep the plan until the end of the paid month. Refunds follow our <Link href="/legal/refunds">refund and cancellation policy</Link>. We may change prices with at least 30 days&apos; notice; a change applies from your next billing month.</p>
 
         <h2>Disclaimers and liability</h2>
         <p>The service is provided on an “as available” basis to the extent permitted by law. Superstar is not responsible for provider actions, account restrictions, missed opportunities, or indirect or consequential loss. Nothing in these terms excludes liability that cannot legally be excluded.</p>

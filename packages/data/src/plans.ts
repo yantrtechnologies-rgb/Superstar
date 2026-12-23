@@ -3,7 +3,8 @@ import { prisma } from './client';
 import { WorkspaceAccessError } from './errors';
 
 /**
- * Superstar plans. Prices are monthly, in Indian rupees, before GST (18% is added at checkout).
+ * Superstar plans. Prices are monthly: in Indian rupees before GST (18% is added at checkout) for customers in India, and
+ * in US dollars with nothing added for customers outside India. The dollar prices here must match the Razorpay plans.
  * Limits apply only when APP_MODE=hosted (the paid, hosted service); self-hosted installs have no limits.
  */
 export const planIds = ['free', 'creator', 'team', 'agency'] as const;
@@ -11,11 +12,15 @@ export type PlanId = (typeof planIds)[number];
 
 export const GST_RATE = 0.18;
 
-export const planCatalog: Record<PlanId, { name: string; monthlyInr: number; channels: number; seats: number; tagline: string }> = {
-  free: { name: 'Free', monthlyInr: 0, channels: 1, seats: 1, tagline: 'Try Superstar with one channel.' },
-  creator: { name: 'Creator', monthlyInr: 1000, channels: 3, seats: 1, tagline: 'For creators running their own brand.' },
-  team: { name: 'Team', monthlyInr: 2500, channels: 5, seats: 5, tagline: 'For small brands planning content together.' },
-  agency: { name: 'Agency', monthlyInr: 6000, channels: 10, seats: 15, tagline: 'For agencies running campaigns for clients.' },
+/** Customers in India pay in rupees; everyone else in dollars. */
+export const currencies = ['INR', 'USD'] as const;
+export type Currency = (typeof currencies)[number];
+
+export const planCatalog: Record<PlanId, { name: string; monthlyInr: number; monthlyUsd: number; channels: number; seats: number; tagline: string }> = {
+  free: { name: 'Free', monthlyInr: 0, monthlyUsd: 0, channels: 1, seats: 1, tagline: 'Try Superstar with one channel.' },
+  creator: { name: 'Creator', monthlyInr: 1000, monthlyUsd: 15, channels: 3, seats: 1, tagline: 'For creators running their own brand.' },
+  team: { name: 'Team', monthlyInr: 2500, monthlyUsd: 35, channels: 5, seats: 5, tagline: 'For small brands planning content together.' },
+  agency: { name: 'Agency', monthlyInr: 6000, monthlyUsd: 79, channels: 10, seats: 15, tagline: 'For agencies running campaigns for clients.' },
 };
 
 /** What every plan includes, and what is added on higher plans (only features Superstar actually has). */
@@ -66,7 +71,7 @@ function exemptSlugs() {
 /** Maps a Razorpay plan ID or Stripe price ID back to a Superstar plan using the RAZORPAY_PLAN_* / STRIPE_PRICE_* settings. */
 function planFromSetting(prefix: 'RAZORPAY_PLAN_' | 'STRIPE_PRICE_', id: string | null | undefined): PlanId {
   for (const plan of ['creator', 'team', 'agency'] as const) {
-    for (const period of ['MONTHLY', 'ANNUAL']) {
+    for (const period of ['MONTHLY', 'ANNUAL', 'MONTHLY_USD']) {
       if (id && process.env[`${prefix}${plan.toUpperCase()}_${period}`] === id) return plan;
     }
   }
@@ -150,4 +155,22 @@ export async function assertSeatCapacity(db: Db, workspaceId: string, opts: { in
 
 export function withGst(inr: number) {
   return Math.round(inr * (1 + GST_RATE));
+}
+
+/** What a customer pays for a price in whole rupees or dollars: GST is added in India only. */
+export function withTax(net: number, currency: Currency) {
+  return currency === 'INR' ? withGst(net) : net;
+}
+
+/** A plan's monthly price before tax, in whole rupees or dollars. */
+export function planPrice(plan: PlanId, currency: Currency) {
+  return currency === 'USD' ? planCatalog[plan].monthlyUsd : planCatalog[plan].monthlyInr;
+}
+
+const money = {
+  INR: new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }),
+  USD: new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }),
+};
+export function formatMoney(amount: number, currency: Currency) {
+  return money[currency].format(amount);
 }

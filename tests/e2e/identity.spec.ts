@@ -826,3 +826,49 @@ test('sign-in emails to one address are rate limited without revealing it', asyn
     .map((line) => JSON.parse(line) as CapturedEmail).filter((message) => [message.to].flat().includes(email));
   expect(sent.length).toBe(5);
 });
+
+test('customers outside India see and pay dollar prices, customers in India rupees', async ({ browser }) => {
+  const baseURL = process.env.CADENCEDESK_E2E_HOSTED_URL;
+  const abroad = await browser.newContext({ baseURL, timezoneId: 'America/New_York' });
+  const india = await browser.newContext({ baseURL, timezoneId: 'Asia/Kolkata' });
+  try {
+    const indian = await india.newPage();
+    await indian.goto('/pricing');
+    const teamInr = indian.getByRole('region', { name: 'Team', exact: true });
+    await expect(teamInr.getByText('₹2,500', { exact: true })).toBeVisible();
+    await expect(teamInr.getByText('$35', { exact: true })).toBeHidden();
+
+    const page = await abroad.newPage();
+    await page.route('https://rzp.example.invalid/**', (route) => route.fulfill({ contentType: 'text/html', body: '<h1>Razorpay</h1>' }));
+    await page.goto('/pricing');
+    const team = page.getByRole('region', { name: 'Team', exact: true });
+    await expect(team.getByText('$35', { exact: true })).toBeVisible();
+    await expect(team.getByText('₹2,500', { exact: true })).toBeHidden();
+    // Visitors can switch, for example someone in India whose device is on another time zone.
+    await page.getByRole('button', { name: 'Show rupees' }).click();
+    await expect(team.getByText('₹2,500', { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Show US dollars' }).click();
+    await expect(team.getByText('$35', { exact: true })).toBeVisible();
+
+    await signIn(page, `dollar-owner-${randomUUID()}@example.invalid`);
+    const workspace = await createWorkspace(page, 'Dollar Studio');
+    await page.goto(workspace + '/billing?plan=team');
+    await page.getByRole('button', { name: 'Pay $35 and start Team' }).click();
+    await page.waitForURL('https://rzp.example.invalid/subscribe/plan_TeamUsd');
+
+    // $3 with no GST, in cents.
+    await page.goto(workspace + '/billing');
+    await page.getByRole('button', { name: 'Buy 100 credits' }).click();
+    await page.waitForURL('https://rzp.example.invalid/pay/USD/300');
+
+    // Back in rupees: ₹199 + 18% GST = ₹235, in paise.
+    await page.goto(workspace + '/billing');
+    await page.getByRole('button', { name: 'Pay in rupees' }).click();
+    await expect(page.getByRole('button', { name: 'Subscribe for ₹2,950/mo' })).toBeVisible();
+    await page.getByRole('button', { name: 'Buy 100 credits' }).click();
+    await page.waitForURL('https://rzp.example.invalid/pay/INR/23500');
+  } finally {
+    await abroad.close();
+    await india.close();
+  }
+});

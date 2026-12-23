@@ -1,15 +1,18 @@
 import {
-  aiQuote, billingEnforced, creditPackIds, creditPacks, GST_RATE, planCatalog, planIds, prisma, withGst, workspacePlan, type PlanId,
+  aiQuote, billingEnforced, creditPackIds, creditPackPrice, creditPacks, formatMoney, GST_RATE, planCatalog, planIds, planPrice, prisma, withTax,
+  workspacePlan, type Currency, type PlanId,
 } from '@cadencedesk/data';
+import { cookies } from 'next/headers';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { currencyCookie, parseCurrency } from '../../../../lib/currency';
 import { getMembership, requireUser } from '../../../../lib/require-user';
-import { isRazorpayPaid, razorpayBilling, razorpayPlans } from '../../../../lib/razorpay-billing';
+import { dollarBilling, isRazorpayPaid, razorpayBilling, razorpayPlanCurrency, razorpayPlans } from '../../../../lib/razorpay-billing';
 import { stripeBilling } from '../../../../lib/stripe-billing';
+import { CurrencyButton } from '../../../currency-button';
 import { buyCreditsAction, openBillingAction, razorpayBillingAction } from './actions';
 
 const number = new Intl.NumberFormat('en-IN');
-const inr = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 });
 const liveStates = ['authenticated', 'active', 'pending', 'halted', 'paused'];
 
 const statusMessages: Record<string, string> = {
@@ -33,7 +36,6 @@ export default async function BillingPage({ params, searchParams }: {
   const { status, plan: requestedPlan } = await searchParams;
 
   const razorpay = razorpayBilling();
-  const razorpayCatalog = razorpay ? razorpayPlans().filter((p) => p.period === 'monthly') : [];
   const [plan, razorpaySub, stripeAccount, seats, invites, channels, credits] = await Promise.all([
     workspacePlan(prisma, workspaceId),
     prisma.razorpaySubscription.findUnique({ where: { workspaceId } }),
@@ -49,6 +51,14 @@ export default async function BillingPage({ params, searchParams }: {
   const current: PlanId | null = plan?.id ?? null;
   const limits = current ? planCatalog[current] : null;
   const subscribed = razorpaySub && liveStates.includes(razorpaySub.status);
+  const dollars = dollarBilling();
+  // A subscriber keeps the currency they pay in; everyone else sees the one they chose.
+  const chosen = parseCurrency((await cookies()).get(currencyCookie)?.value);
+  const currency: Currency = subscribed ? razorpayPlanCurrency(razorpaySub.planId) : dollars ? chosen : 'INR';
+  const usd = currency === 'USD';
+  const show = (net: number) => formatMoney(net, currency);
+  const total = (net: number) => formatMoney(withTax(net, currency), currency);
+  const razorpayCatalog = razorpay ? razorpayPlans().filter((p) => p.period === 'monthly' && p.currency === currency) : [];
   const gstPercent = Math.round(GST_RATE * 100);
   const wanted = requestedPlan === 'creator' || requestedPlan === 'team' || requestedPlan === 'agency' ? requestedPlan : null;
   const wantedOffer = wanted && !subscribed ? razorpayCatalog.find((entry) => entry.plan === wanted) : null;
@@ -63,7 +73,7 @@ export default async function BillingPage({ params, searchParams }: {
         <section className="plan-upgrade-banner web-purchase">
           <strong>Complete your {planCatalog[wanted].name} subscription</strong>
           <p>
-            {inr.format(planCatalog[wanted].monthlyInr)} a month + {gstPercent}% GST = <strong>{inr.format(withGst(planCatalog[wanted].monthlyInr))}</strong> a month,
+            {!usd && `${show(planPrice(wanted, currency))} a month + ${gstPercent}% GST = `}<strong>{total(planPrice(wanted, currency))}</strong> a month,
             {' '}{planCatalog[wanted].channels} channels and {planCatalog[wanted].seats === 1 ? '1 user' : `${planCatalog[wanted].seats} team members`}.
             You pay securely on Razorpay and come back here when it is done.
           </p>
@@ -71,7 +81,8 @@ export default async function BillingPage({ params, searchParams }: {
             <input type="hidden" name="workspace" value={workspace} />
             <input type="hidden" name="plan" value={wanted} />
             <input type="hidden" name="period" value="monthly" />
-            <button type="submit" className="primary">Pay {inr.format(withGst(planCatalog[wanted].monthlyInr))} and start {planCatalog[wanted].name}</button>
+            <input type="hidden" name="currency" value={currency} />
+            <button type="submit" className="primary">Pay {total(planPrice(wanted, currency))} and start {planCatalog[wanted].name}</button>
           </form>
         </section>
       )}
@@ -83,7 +94,7 @@ export default async function BillingPage({ params, searchParams }: {
           {current === 'free' && 'You are on the Free plan. Upgrade to connect more channels and invite your team.'}
           {current && current !== 'free' && razorpaySub?.currentEnd && (razorpaySub.cancelAtCycleEnd
             ? `Cancelled. Your plan stays active until ${razorpaySub.currentEnd.toISOString().slice(0, 10)}, then moves to Free.`
-            : `Renews on ${razorpaySub.currentEnd.toISOString().slice(0, 10)} for ${inr.format(withGst(planCatalog[current].monthlyInr))} including GST.`)}
+            : `Renews on ${razorpaySub.currentEnd.toISOString().slice(0, 10)} for ${total(planPrice(current, currency))}${usd ? '' : ' including GST'}.`)}
           {!current && !billingEnforced() && 'Billing is switched off on this installation, so no plan limits apply.'}
         </p>
         <dl className="plan-usage">
@@ -103,7 +114,16 @@ export default async function BillingPage({ params, searchParams }: {
 
       <section className="web-purchase my-6 rounded-xl border border-stone-300 bg-white p-5">
         <h2>Plans</h2>
-        <p className="muted-line">Billed monthly through Razorpay with a card or bank e-mandate, renewing automatically. Prices exclude {gstPercent}% GST.{razorpay && !razorpay.live ? ' Razorpay is in test mode: no real money is charged.' : ''}</p>
+        <p className="muted-line">{usd
+            ? 'Billed monthly in US dollars through Razorpay by card, renewing automatically. For customers outside India only; no GST is added.'
+            : `Billed monthly through Razorpay with a card or bank e-mandate, renewing automatically. Prices exclude ${gstPercent}% GST.`}
+          {razorpay && !razorpay.live ? ' Razorpay is in test mode: no real money is charged.' : ''}</p>
+        {dollars && !subscribed && (
+          <p className="muted-line">
+            {usd ? 'In India? ' : 'Outside India? '}
+            {usd ? <CurrencyButton to="INR">Pay in rupees</CurrencyButton> : <CurrencyButton to="USD">Pay in US dollars</CurrencyButton>}
+          </p>
+        )}
         <div className="plan-choices">
           {planIds.filter((id) => id !== 'free').map((id) => {
             const p = planCatalog[id];
@@ -111,14 +131,15 @@ export default async function BillingPage({ params, searchParams }: {
             return (
               <div key={id} className={'plan-choice' + (current === id ? ' current' : '')}>
                 <strong>{p.name}{current === id ? ' · current plan' : ''}</strong>
-                <span>{inr.format(p.monthlyInr)} / month + GST</span>
+                <span>{show(planPrice(id, currency))} / month{usd ? '' : ' + GST'}</span>
                 <span className="muted-line">{p.channels} channels · {p.seats === 1 ? '1 user' : `${p.seats} team members`}</span>
                 {!subscribed && offer && (
                   <form action={razorpayBillingAction}>
                     <input type="hidden" name="workspace" value={workspace} />
                     <input type="hidden" name="plan" value={id} />
                     <input type="hidden" name="period" value="monthly" />
-                    <button type="submit" className="primary">Subscribe for {inr.format(withGst(p.monthlyInr))}/mo</button>
+                    <input type="hidden" name="currency" value={currency} />
+                    <button type="submit" className="primary">Subscribe for {total(planPrice(id, currency))}/mo</button>
                   </form>
                 )}
               </div>
@@ -159,12 +180,13 @@ export default async function BillingPage({ params, searchParams }: {
             return (
               <div key={id} className="plan-choice">
                 <strong>{pack.name} · {number.format(pack.credits)} credits</strong>
-                <span>{inr.format(pack.priceInr)} + GST</span>
-                <span className="muted-line">{inr.format(withGst(pack.priceInr))} including GST</span>
+                <span>{show(creditPackPrice(id, currency))}{usd ? '' : ' + GST'}</span>
+                {!usd && <span className="muted-line">{total(creditPackPrice(id, currency))} including GST</span>}
                 {razorpay && (
                   <form action={buyCreditsAction}>
                     <input type="hidden" name="workspace" value={workspace} />
                     <input type="hidden" name="pack" value={id} />
+                    <input type="hidden" name="currency" value={currency} />
                     <button type="submit" className="primary">Buy {number.format(pack.credits)} credits</button>
                   </form>
                 )}
