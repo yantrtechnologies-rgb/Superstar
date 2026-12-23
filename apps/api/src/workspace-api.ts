@@ -5,7 +5,7 @@ import {
 import { ApiBearerAuth, ApiBody, ApiHeader, ApiOperation, ApiParam, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { apiChannelPage, apiPostPage, apiPostResource, createDraftInput, pageInput, scheduleRevisionInput, submitRevisionInput } from '@cadencedesk/contracts';
 import {
-  apiChannels, apiPost, apiPosts, cancelPost, DraftRequestConflictError, ProviderConfigurationError,
+  apiChannels, apiPost, apiPosts, assertApiChannels, cancelPost, DraftRequestConflictError, ProviderConfigurationError,
   savePost, schedulePost, transitionPost, WorkspaceAccessError,
 } from '@cadencedesk/data';
 import { z } from 'zod';
@@ -68,7 +68,7 @@ async function scopedPost(workspaceId: string, id: string) {
 export class WorkspaceApiController {
   @Get('channels')
   @RequireApiScope('channels:read')
-  @ApiOperation({ summary: 'List workspace channels', description: 'Requires channels:read.' })
+  @ApiOperation({ summary: 'List workspace channels', description: 'Requires channels:read. YouTube channels are not included.' })
   @PageQuery()
   @JsonResponse(200, apiChannelPage)
   listChannels(@Req() req: KeyRequest, @Query() query: Record<string, string>) {
@@ -77,7 +77,7 @@ export class WorkspaceApiController {
 
   @Get('posts')
   @RequireApiScope('posts:read')
-  @ApiOperation({ summary: 'List workspace posts', description: 'Requires posts:read.' })
+  @ApiOperation({ summary: 'List workspace posts', description: 'Requires posts:read. Posts that target YouTube are not included.' })
   @PageQuery()
   @JsonResponse(200, apiPostPage)
   listPosts(@Req() req: KeyRequest, @Query() query: Record<string, string>) {
@@ -119,7 +119,10 @@ export class WorkspaceApiController {
     const { actorId, workspaceId, slug } = req.principal;
     const postId = validated(z.uuid(), id);
     await scopedPost(workspaceId, postId);
-    await applyCommand(() => transitionPost(actorId, slug, postId, data.revision, 'IN_REVIEW', data.channelIds));
+    await applyCommand(async () => {
+      await assertApiChannels(workspaceId, data.channelIds);
+      await transitionPost(actorId, slug, postId, data.revision, 'IN_REVIEW', data.channelIds);
+    });
     return scopedPost(workspaceId, postId);
   }
 
@@ -138,7 +141,10 @@ export class WorkspaceApiController {
     if (data.mode === 'at' && requestedAt instanceof Date && requestedAt.getTime() <= Date.now()) {
       throw new BadRequestException('Choose a future UTC time.');
     }
-    await applyCommand(() => schedulePost(actorId, slug, postId, data.revision, data.channelIds, requestedAt));
+    await applyCommand(async () => {
+      await assertApiChannels(workspaceId, data.channelIds);
+      await schedulePost(actorId, slug, postId, data.revision, data.channelIds, requestedAt);
+    });
     return scopedPost(workspaceId, postId);
   }
 

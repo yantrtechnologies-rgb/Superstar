@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
 import {
-  createApiKey, createWorkspace, listApiKeys, prisma, revokeApiKey, savePost, transitionPost,
+  createApiKey, createWorkspace, listApiKeys, prisma, revokeApiKey, savePost, schedulePost, transitionPost,
 } from '@cadencedesk/data';
 import { apiChannelPage, apiPostPage, apiPostResource } from '@cadencedesk/contracts';
 
@@ -90,6 +90,39 @@ test('workspace REST API scopes requests, enforces approval and rate limits, and
     assert.equal(canceled.json.state, 'CANCELED');
     const page = await request('posts', { token: readOnly });
     assert.equal(apiPostPage.parse(page.json).items.length, 1);
+
+    // YouTube stays inside Superstar: the API cannot see it, target it, schedule it or cancel it.
+    const youtube = await prisma.channel.create({ data: {
+      workspaceId: workspace.id, name: 'Studio videos', provider: 'youtube', externalId: 'UC' + run,
+    } });
+    const media = await createApiKey(owner.id, workspace.slug, 'YouTube check', 1, ['channels:read', 'posts:read', 'posts:write', 'posts:schedule']);
+    const visible = await request('channels', { token: media });
+    assert.deepEqual(visible.json.items.map(({ provider }) => provider).sort(), ['discord', 'telegram']);
+    const attempt = (await request('posts', { token: media, data: { content: 'An outside draft' } })).json;
+    for (const channelIds of [[youtube.id], [discord.id, youtube.id]]) {
+      assert.equal((await request(`posts/${attempt.id}/review`, { token: media, data: { revision: 1, channelIds } })).response.status, 409);
+    }
+    await prisma.post.update({ where: { id: attempt.id }, data: { state: 'IN_REVIEW' } });
+    await transitionPost(owner.id, workspace.slug, attempt.id, 1, 'APPROVED');
+    const forced = await request(`posts/${attempt.id}/schedule`, { token: media, data: { revision: 1, channelIds: [youtube.id], mode: 'now' } });
+    assert.equal(forced.response.status, 409);
+    assert.match(forced.json.message, /YouTube is not available through the API/);
+
+    // A person can still schedule a YouTube video in Superstar; the API then has no access to that post.
+    const video = await prisma.asset.create({ data: {
+      workspaceId: workspace.id, type: 'video/mp4', key: `api-test/${run}.mp4`, size: 1024, checksum: 'a'.repeat(64),
+    } });
+    const upload = await savePost(owner.id, workspace.slug, 'Studio launch video');
+    await prisma.postRevision.updateMany({ where: { postId: upload.id }, data: { assetId: video.id } });
+    await transitionPost(owner.id, workspace.slug, upload.id, 1, 'IN_REVIEW', [youtube.id, discord.id]);
+    assert.equal((await request('posts/' + upload.id, { token: media })).response.status, 404);
+    await transitionPost(owner.id, workspace.slug, upload.id, 1, 'APPROVED');
+    await schedulePost(owner.id, workspace.slug, upload.id, 1, [youtube.id], new Date(Date.now() + 3_600_000));
+    assert.equal((await request(`posts/${upload.id}/cancel`, { token: media, data: {} })).response.status, 404);
+    assert.equal((await prisma.destination.findFirstOrThrow({ where: { postId: upload.id } })).state, 'SCHEDULED');
+    const listed = await request('posts', { token: media });
+    assert.ok(listed.json.items.some(({ id }) => id === draft.id));
+    assert.ok(!listed.json.items.some(({ id }) => id === upload.id));
 
     const rateKey = await createApiKey(owner.id, workspace.slug, 'Rate limit test', 1, ['channels:read']);
     let throttled;

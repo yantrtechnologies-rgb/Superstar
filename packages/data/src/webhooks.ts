@@ -1,5 +1,6 @@
 import { createHmac, randomBytes, randomUUID } from 'node:crypto';
 import type { Prisma } from '@prisma/client';
+import { apiHiddenProvider } from './api-access';
 import { prisma } from './client';
 import { allowedOutboundUrl } from './outbound';
 import { openToken, sealToken, vaultConfigured } from './token-vault';
@@ -100,6 +101,8 @@ export async function enqueuePublishedWebhooks(tx: Prisma.TransactionClient, det
   workspaceId: string; postId: string; destinationId: string; channelId: string; provider: string;
   externalId: string; permalink: string | null;
 }) {
+  // YouTube data is not passed to outside systems, matching the workspace API.
+  if (details.provider === apiHiddenProvider) return;
   const { workspaceId, ...data } = details;
   const subscriptions = await tx.webhookSubscription.findMany({
     where: { workspaceId, enabled: true }, select: { id: true },

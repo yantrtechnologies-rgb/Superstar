@@ -29,7 +29,7 @@ export default async function ApiKeys({ params, searchParams }: {
     <>
       <Link href={`/app/${workspace}/settings`}>Back to team settings</Link>
       <h1>Workspace API keys</h1>
-      <p>Use an API key as a bearer token for this workspace.</p>
+      <p>Use an API key as a bearer token for this workspace. YouTube channels and posts are not available through the API.</p>
       {docs && <a href={docs}>Open API documentation</a>}
       {status === 'revoked' && <p role="status">API key revoked.</p>}
       {status === 'unavailable' && <p role="status">This API key is unavailable.</p>}

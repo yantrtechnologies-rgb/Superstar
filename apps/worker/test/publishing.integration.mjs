@@ -542,7 +542,10 @@ test('webhook pause and secret rotation protect queued deliveries and preserve h
       prisma.$transaction((tx) => enqueuePublishedWebhooks(tx, event)),
       prisma.$transaction((tx) => enqueuePublishedWebhooks(tx, event)),
     ]);
-    assert.equal(await prisma.webhookDelivery.count({ where: { subscriptionId: id } }), 1);
+    await prisma.$transaction((tx) => enqueuePublishedWebhooks(tx, {
+      ...event, destinationId: crypto.randomUUID(), provider: 'youtube',
+    }));
+    assert.equal(await prisma.webhookDelivery.count({ where: { subscriptionId: id } }), 1, 'YouTube posts must not reach webhooks');
 
     const delivery = await prisma.webhookDelivery.findFirstOrThrow({ where: { subscriptionId: id } });
     const timestamp = '1000';

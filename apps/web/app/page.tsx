@@ -112,7 +112,8 @@ export default function Home() {
             <article className="feature-card">
               <small>Publish and automate</small>
               <h3>Schedule everywhere, then connect your stack</h3>
-              <ul><li>Per-channel delivery status</li><li>REST API, SDK, CLI and MCP</li><li>Webhooks and RSS automations</li></ul>
+              <ul><li>Per-channel delivery status</li><li>REST API, SDK, CLI and MCP (YouTube not included)</li><li>Webhooks and RSS automations</li></ul>
+              <p>YouTube works only inside Superstar. Our API, SDK, CLI, MCP server and webhooks, and any outside AI agent using them, cannot read YouTube data or act on YouTube. A person approves every YouTube post, and replies are sent only by your team.</p>
             </article>
           </div>
         </section>

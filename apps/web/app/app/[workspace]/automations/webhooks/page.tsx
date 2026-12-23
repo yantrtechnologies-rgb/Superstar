@@ -25,7 +25,7 @@ export default async function Webhooks({ params, searchParams }: {
     <>
       <Link href={`/app/${workspace}/automations`}>Back to automations</Link>
       <h1>Outbound webhooks</h1>
-      <p>Send a signed <code>post.published</code> event when a destination confirms publication.</p>
+      <p>Send a signed <code>post.published</code> event when a destination confirms publication. YouTube posts do not send webhooks.</p>
       {status && Object.hasOwn(messages, status) && <p role="status">{messages[status]}</p>}
       {configured ? <WebhookSecretForm workspace={workspace} /> : <p>Ask your operator to configure approved endpoints and signing.</p>}
       {subscriptions.some(({ deliveries }) => deliveries.some(({ state }) => state === 'QUEUED' || state === 'SENDING')) &&

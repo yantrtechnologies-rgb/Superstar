@@ -82,9 +82,30 @@ function serializePost({ revisions, ...post }: RawPost) {
   return { ...post, content: revisions[0] ?? null };
 }
 
+/**
+ * YouTube's API terms do not allow offering its data or functions through another API, so the workspace API (and the
+ * SDK, CLI and MCP server built on it) never sees YouTube channels or any post that targets one.
+ * People keep using YouTube in the Superstar website and app.
+ */
+export const apiHiddenProvider = 'youtube';
+
+async function visiblePosts(workspaceId: string) {
+  const hidden = await prisma.channel.findMany({ where: { workspaceId, provider: apiHiddenProvider }, select: { id: true } });
+  return {
+    workspaceId,
+    destinations: { none: { channel: { provider: apiHiddenProvider } } },
+    revisions: { none: { channelIds: { hasSome: hidden.map(({ id }) => id) } } },
+  } satisfies Prisma.PostWhereInput;
+}
+
+export async function assertApiChannels(workspaceId: string, channelIds: string[]) {
+  const hidden = await prisma.channel.count({ where: { workspaceId, provider: apiHiddenProvider, id: { in: channelIds } } });
+  if (hidden) throw new WorkspaceAccessError('YouTube is not available through the API. Publish to YouTube in Superstar.');
+}
+
 export async function apiPosts(workspaceId: string, { limit, offset }: { limit: number; offset: number }) {
   const items = await prisma.post.findMany({
-    where: { workspaceId },
+    where: await visiblePosts(workspaceId),
     orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
     select: apiPostFields, take: limit + 1, skip: offset,
   });
@@ -92,13 +113,13 @@ export async function apiPosts(workspaceId: string, { limit, offset }: { limit: 
 }
 
 export async function apiPost(workspaceId: string, id: string) {
-  const result = await prisma.post.findFirst({ where: { id, workspaceId }, select: apiPostFields });
+  const result = await prisma.post.findFirst({ where: { ...await visiblePosts(workspaceId), id }, select: apiPostFields });
   return result ? serializePost(result) : null;
 }
 
 export async function apiChannels(workspaceId: string, { limit, offset }: { limit: number; offset: number }) {
   const items = await prisma.channel.findMany({
-    where: { workspaceId },
+    where: { workspaceId, provider: { not: apiHiddenProvider } },
     orderBy: [{ name: 'asc' }, { id: 'asc' }],
     select: { id: true, name: true, provider: true, clientGroupId: true }, take: limit + 1, skip: offset,
   });

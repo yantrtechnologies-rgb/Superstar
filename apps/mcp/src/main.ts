@@ -25,12 +25,12 @@ async function report<T extends Record<string, unknown>>(execute: () => Promise<
 
 function workspaceServer(client: CadenceDeskClient) {
   const server = new McpServer({ name: 'cadencedesk', version: '0.1.0' }, {
-    instructions: 'Tools use one configured workspace. Post scheduling requires a current human approval.',
+    instructions: 'Tools use one configured workspace. Post scheduling requires a current human approval. YouTube is not available through these tools; use Superstar for YouTube.',
     maxToolInputElements: 1000,
   });
 
   server.registerTool('list_channels', {
-    description: 'List channels in the configured Superstar workspace. Requires channels:read.',
+    description: 'List channels in the configured Superstar workspace, except YouTube. Requires channels:read.',
     inputSchema: page, outputSchema: apiChannelPage, annotations: readOnly,
   }, (input) => report(() => client.listChannels(input)));
 

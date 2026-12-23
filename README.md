@@ -143,6 +143,8 @@ Workspace owners and admins can issue and revoke keys under **Team settings → 
 | `POST /posts` and `POST /posts/{id}/review` | `posts:write` |
 | `POST /posts/{id}/schedule` and `POST /posts/{id}/cancel` | `posts:schedule` |
 
+YouTube is not available through the API, SDK, CLI, MCP server or webhooks, because the YouTube API terms do not allow offering it through another API. YouTube channels and posts that target one are left out of results, and requests that name a YouTube channel return HTTP 409. YouTube works normally in the website and app.
+
 List endpoints accept `limit` and `offset` and return `nextOffset`. Draft creation accepts an optional UUID in `Idempotency-Key`. Reuse that UUID when retrying the same payload. A different payload with the same key returns HTTP 409. Request review in the API and approve the revision in Superstar or with a client review link. Scheduling supports `now`, `next`, and `at` with an explicit future UTC timestamp.
 
 The API uses Redis for a per-key minute limit configured with `API_REQUESTS_PER_MINUTE`. A rate-limited response includes `Retry-After`. Swagger UI is at `/api/docs`, and the OpenAPI document is at `/api/docs-json`.

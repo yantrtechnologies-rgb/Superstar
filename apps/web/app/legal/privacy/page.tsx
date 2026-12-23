@@ -15,7 +15,7 @@ export default function PrivacyPolicy() {
         <div><Link href="/legal/terms">Terms</Link><Link href="/legal/data-deletion">Delete data</Link></div>
       </nav>
       <article>
-        <p className="legal-kicker">Effective 30 November 2026</p>
+        <p className="legal-kicker">Effective 23 December 2026</p>
         <h1>Privacy Policy</h1>
         <p>Superstar is a social media planning and publishing service operated by {company.legalName} (CIN {company.cin}), {company.address} (&ldquo;we&rdquo;, &ldquo;us&rdquo;). We are responsible for the personal data processed through Superstar. This policy explains what information the service processes, why it is used, and the choices available to you.</p>
 
@@ -36,7 +36,8 @@ export default function PrivacyPolicy() {
         <p>We use information to provide and secure the service, publish requested content, maintain schedules and approvals, troubleshoot failures, prevent abuse, support users, and meet legal obligations. We do not sell personal information.</p>
 
         <h2>Google and YouTube data</h2>
-        <p>Superstar&apos;s use and transfer of information received from Google APIs (YouTube and Sign in with Google) adheres to the <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, including the Limited Use requirements. We use this information only to let you sign in and to upload the videos you schedule to the YouTube channel you connected. We do not use it for advertising, do not sell it, do not use it to train AI models, and do not let people read it except with your consent, for security, or where the law requires.</p>
+        <p>Superstar&apos;s use and transfer of information received from Google APIs (YouTube and Sign in with Google) adheres to the <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, including the Limited Use requirements. We use this information only to let you sign in, to show the YouTube channel you connected, to upload the videos you post or schedule to it, and to show you the comments on those videos so that you can reply. We do not use it for advertising, do not sell it, do not use it to train AI models, and do not let people read it except with your consent, for security, or where the law requires.</p>
+        <p>YouTube is available only inside the Superstar website and app. Superstar&apos;s REST API, SDK, CLI, MCP server and webhooks do not include YouTube: they, and any outside AI agent or connector using them, cannot read YouTube data or upload, post or reply on YouTube. Each YouTube post must be approved by a person before it is published, and comment replies are sent only when a workspace member writes and sends them. If you set a post to repeat, its later repeats use the approval given to the original post.</p>
 
         <h2>Sharing and service providers</h2>
         <p>Information is shared only with connected social platforms when fulfilling your request, with service providers acting on our behalf, when required by law, or during a business transfer subject to appropriate safeguards. Our service providers are:</p>
