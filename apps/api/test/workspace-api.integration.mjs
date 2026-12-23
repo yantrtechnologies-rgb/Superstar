@@ -114,7 +114,7 @@ test('workspace REST API scopes requests, enforces approval and rate limits, and
     } });
     const upload = await savePost(owner.id, workspace.slug, 'Studio launch video');
     await prisma.postRevision.updateMany({ where: { postId: upload.id }, data: { assetId: video.id } });
-    await transitionPost(owner.id, workspace.slug, upload.id, 1, 'IN_REVIEW', [youtube.id, discord.id]);
+    await transitionPost(owner.id, workspace.slug, upload.id, 1, 'IN_REVIEW', [youtube.id]);
     assert.equal((await request('posts/' + upload.id, { token: media })).response.status, 404);
     await transitionPost(owner.id, workspace.slug, upload.id, 1, 'APPROVED');
     await schedulePost(owner.id, workspace.slug, upload.id, 1, [youtube.id], new Date(Date.now() + 3_600_000));
