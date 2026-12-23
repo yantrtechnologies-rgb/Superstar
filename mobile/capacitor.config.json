@@ -17,11 +17,11 @@
   "plugins": {
     "SplashScreen": {
       "launchShowDuration": 1200,
-      "backgroundColor": "#123d2e",
+      "backgroundColor": "#0a0910",
       "showSpinner": false
     },
     "StatusBar": {
-      "backgroundColor": "#123d2e",
+      "backgroundColor": "#0a0910",
       "style": "DARK",
       "overlaysWebView": false
     }

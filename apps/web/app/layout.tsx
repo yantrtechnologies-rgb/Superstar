@@ -20,9 +20,9 @@ export const metadata: Metadata = {
   openGraph: {
     type: 'website', siteName: 'Superstar', locale: 'en_IN',
     title: 'Superstar – Plan, approve and publish every social post from one calendar', description,
-    images: [{ url: '/brand/superstar-app-icon-1024.png', width: 1024, height: 1024, alt: 'Superstar' }],
+    images: [{ url: '/brand/superstar-icon-genz-1024.png', width: 1024, height: 1024, alt: 'Superstar' }],
   },
-  twitter: { card: 'summary', title: 'Superstar – Social media scheduler for teams and agencies', description, images: ['/brand/superstar-app-icon-1024.png'] },
+  twitter: { card: 'summary', title: 'Superstar – Social media scheduler for teams and agencies', description, images: ['/brand/superstar-icon-genz-1024.png'] },
 };
 
 export const viewport: Viewport = { themeColor: '#0a0910', colorScheme: 'dark' };

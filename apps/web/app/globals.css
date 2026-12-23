@@ -70,7 +70,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
   flex: 0 0 1.6rem;
   height: 1.6rem;
   border-radius: .5rem;
-  background: #123d2e url('/apple-icon.png') center / cover no-repeat;
+  background: #0a0910 url('/apple-icon.png') center / cover no-repeat;
   box-shadow: 0 0 18px #8a3ff066;
 }
 
@@ -894,7 +894,7 @@ button[aria-busy='true'] { cursor: progress; opacity: .85; }
 
 /* Mobile app lock (Face ID / fingerprint) */
 .app-lock { position: fixed; inset: 0; z-index: 10000; display: grid; place-content: center; gap: 18px; justify-items: center;
-  background: #123d2e; color: #f6ead8; text-align: center; }
+  background: #0a0910; color: #f6ead8; text-align: center; }
 .app-lock-title { font-size: 20px; font-weight: 700; margin: 0; }
 
 /* A checkbox with its sentence beside it (consent lines in forms). */

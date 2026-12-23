@@ -79,7 +79,7 @@ export async function notifyUsers(userIds: string[], message: PushMessage) {
           token,
           notification: { title: message.title.slice(0, 120), body: message.body.slice(0, 400) },
           data: message.url ? { url: message.url } : {},
-          android: { priority: 'high', notification: { color: '#123d2e', ...(message.badge !== undefined ? { notification_count: message.badge } : {}) } },
+          android: { priority: 'high', notification: { color: '#ff48a8', ...(message.badge !== undefined ? { notification_count: message.badge } : {}) } },
           apns: { payload: { aps: { sound: 'default', ...(message.badge !== undefined ? { badge: message.badge } : {}) } } },
         } }),
       }).catch(() => null);

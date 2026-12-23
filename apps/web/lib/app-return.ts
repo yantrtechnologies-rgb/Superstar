@@ -24,8 +24,8 @@ export async function appBounce(request: Request): Promise<Response | null> {
   const link = `in.xolnet.superstar://auth?connect=${encodeURIComponent(url.pathname + url.search)}`;
   const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Return to Superstar</title><meta name="robots" content="noindex">
-<style>body{margin:0;min-height:100vh;display:grid;place-items:center;text-align:center;padding:24px;box-sizing:border-box;background:#123d2e;color:#f6ead8;font-family:system-ui,sans-serif}
-a.open{display:inline-block;border-radius:999px;padding:12px 22px;font-size:16px;background:#9eecc8;color:#123d2e;font-weight:600;text-decoration:none}p{opacity:.85}a.alt{color:#f6ead8}</style></head>
+<style>body{margin:0;min-height:100vh;display:grid;place-items:center;text-align:center;padding:24px;box-sizing:border-box;background:#0a0910;color:#f6ead8;font-family:system-ui,sans-serif}
+a.open{display:inline-block;border-radius:999px;padding:12px 22px;font-size:16px;background:#9eecc8;color:#0a0910;font-weight:600;text-decoration:none}p{opacity:.85}a.alt{color:#f6ead8}</style></head>
 <body><main><h1>Almost done</h1><p>Returning to the Superstar app to finish connecting…</p><p><a class="open" id="open" href="${link.replace(/"/g, '&quot;')}">Open Superstar</a></p>
 <p><a class="alt" href="/login">I'm not using the app: sign in here</a></p></main>
 <script>location.href=document.getElementById('open').href;</script></body></html>`;

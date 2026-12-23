@@ -94,6 +94,6 @@ Team ID above are set, those returns open in the browser instead.
 
 ## Changing the app
 
-- Icon or splash: replace `mobile/assets/*.png` (1024×1024), run `npm run assets` in `mobile/`, commit.
+- Icon or splash: replace `apps/web/public/brand/superstar-icon-genz-1024.png` (1024×1024), run `bash scripts/make-icons.sh` (needs ffmpeg), commit. It rebuilds the website, Android and iOS images.
 - Permissions, plugins, app links: edit `mobile/android/app/src/main/AndroidManifest.xml`, `mobile/ios/App/App/Info.plist`,
   `mobile/capacitor.config.json`, then `npx cap sync` and commit.

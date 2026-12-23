@@ -23,8 +23,8 @@ export async function GET(request: Request) {
   const link = `in.xolnet.superstar://auth?code=${code}`;
   const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Return to Superstar</title><meta name="robots" content="noindex">
-<style>body{margin:0;min-height:100vh;display:grid;place-items:center;text-align:center;padding:24px;box-sizing:border-box;background:#123d2e;color:#f6ead8;font-family:system-ui,sans-serif}
-a{display:inline-block;border-radius:999px;padding:12px 22px;font-size:16px;background:#9eecc8;color:#123d2e;font-weight:600;text-decoration:none}p{opacity:.85}</style></head>
+<style>body{margin:0;min-height:100vh;display:grid;place-items:center;text-align:center;padding:24px;box-sizing:border-box;background:#0a0910;color:#f6ead8;font-family:system-ui,sans-serif}
+a{display:inline-block;border-radius:999px;padding:12px 22px;font-size:16px;background:#9eecc8;color:#0a0910;font-weight:600;text-decoration:none}p{opacity:.85}</style></head>
 <body><main><h1>You're signed in</h1><p>Returning to the Superstar app…</p><a id="open" href="${link}">Open Superstar</a></main>
 <script>location.href=document.getElementById('open').href;</script></body></html>`;
   return new Response(html, { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' } });
