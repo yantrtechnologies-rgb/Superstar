@@ -1,5 +1,5 @@
 import {
-  canApprovePosts, canWritePosts, getProvider, listChannels, listPosts, revisionMediaIds, revisionFormats, revisionOverrides, visibilityLabel, revisionThread,
+  canApprovePosts, canWritePosts, dateToWorkspaceTime, getProvider, listChannels, listPosts, revisionMediaIds, revisionFormats, revisionOverrides, visibilityLabel, revisionThread,
 } from '@cadencedesk/data';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
@@ -66,7 +66,7 @@ export default async function Posts({ params, searchParams }: {
   const posts = state ? allPosts.filter((post) => viewState(post) === state) : allPosts;
   const canWrite = canWritePosts(membership.role);
   const canApprove = canApprovePosts(membership.role);
-  const earliestSchedule = new Date(Date.now() + 60_000).toISOString().slice(0, 16);
+  const earliestSchedule = dateToWorkspaceTime(new Date(Date.now() + 60_000), membership.workspace.timeZone);
   const format = new Intl.DateTimeFormat('en', { dateStyle: 'medium', timeStyle: 'short', timeZone: membership.workspace.timeZone });
   const base = `/app/${workspace}`;
   return (
@@ -154,7 +154,7 @@ export default async function Posts({ params, searchParams }: {
 
               {canApprove && post.state === 'IN_REVIEW' && (
                 <ApprovePanel workspace={workspace} postId={post.id} revision={post.revision} channels={channels}
-                  checked={latest?.channelIds ?? []} back="posts" earliest={earliestSchedule} />
+                  checked={latest?.channelIds ?? []} back="posts" earliest={earliestSchedule} timeZone={membership.workspace.timeZone} />
               )}
               {canWrite && post.state === 'IN_REVIEW' && (
                 <ReviewLinkForm key={post.revision} workspace={workspace} postId={post.id} revision={post.revision} />
@@ -192,8 +192,8 @@ export default async function Posts({ params, searchParams }: {
                   <ChannelPicker idPrefix={`schedule-${post.id}`}
                     channels={latest?.channelIds.length ? channels.filter(({ id }) => latest.channelIds.includes(id)) : channels}
                     checked={latest?.channelIds ?? []} />
-                  <p>Times are entered in UTC and displayed in {membership.workspace.timeZone} on the calendar.</p>
-                  <label htmlFor={`due-${post.id}`}>Schedule date and time (UTC)</label>
+                  <input type="hidden" name="timeZone" value={membership.workspace.timeZone} />
+                  <label htmlFor={`due-${post.id}`}>Schedule date and time ({membership.workspace.timeZone})</label>
                   <input type="datetime-local" id={`due-${post.id}`} name="dueAt" min={earliestSchedule} />
                   <div className="post-actions">
                     <button type="submit" name="mode" value="schedule" className="btn btn-primary">Schedule post</button>

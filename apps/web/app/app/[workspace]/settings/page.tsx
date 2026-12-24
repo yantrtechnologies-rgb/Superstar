@@ -2,7 +2,8 @@ import Link from 'next/link';
 import { canManageTeam, invitationRoles, listWorkspaceTeam, ownerInvitationRoles } from '@cadencedesk/data';
 import { notFound } from 'next/navigation';
 import { requireUser } from '../../../../lib/require-user';
-import { deleteWorkspaceAction, inviteMemberAction } from '../../actions';
+import { timeZoneOptions } from '../../../../lib/time-zones';
+import { deleteWorkspaceAction, inviteMemberAction, updateTimeZoneAction } from '../../actions';
 
 const messages: Record<string, string> = {
   invited: 'Invitation sent.',
@@ -10,6 +11,12 @@ const messages: Record<string, string> = {
   'email-failed': 'The invitation is active, but email delivery failed. Submit it again to retry.',
   'invitation-unavailable': 'Check your permissions and whether this person is already a member.',
   'seat-limit': 'Your plan has no free team member seats (pending invitations count too). Upgrade on the Billing page to invite more people.',
+};
+
+const timeZoneMessages: Record<string, string> = {
+  'time-zone-saved': 'Time zone saved.',
+  'time-zone-invalid': 'Choose a time zone from the list.',
+  'time-zone-denied': 'Only an owner or admin can change the time zone.',
 };
 
 const deleteMessages: Record<string, string> = {
@@ -52,6 +59,25 @@ export default async function TeamSettings({ params, searchParams }: {
               ))}
             </select>
             <button className="primary" type="submit">Send invitation</button>
+          </form>
+        </section>
+      )}
+      {canManageTeam(team.role) && (
+        <section id="time-zone">
+          <h2>Time zone</h2>
+          <p>
+            The calendar, posting slots and approval times use this. Changing it doesn&apos;t move posts that are already
+            scheduled: they go out at the same moment, shown in the new time zone. Posting slots keep their clock time, so
+            10:00 becomes 10:00 in the new time zone.
+          </p>
+          {status && Object.hasOwn(timeZoneMessages, status) && <p role="status">{timeZoneMessages[status]}</p>}
+          <form action={updateTimeZoneAction} className="identity-form">
+            <input type="hidden" name="slug" value={slug} />
+            <label htmlFor="timeZone">Workspace time zone</label>
+            <select id="timeZone" name="timeZone" key={team.workspace.timeZone} defaultValue={team.workspace.timeZone}>
+              {timeZoneOptions(team.workspace.timeZone).map((zone) => <option key={zone} value={zone}>{zone}</option>)}
+            </select>
+            <button className="primary" type="submit">Save time zone</button>
           </form>
         </section>
       )}

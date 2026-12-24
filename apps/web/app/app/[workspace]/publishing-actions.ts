@@ -4,7 +4,7 @@ import {
   AssetStorageError, beginDiscordInstall, beginSlackConnection, disconnectSlack, beginPinterestConnection, beginRedditConnection, beginGoogleBusinessConnection, disconnectPinterest, disconnectReddit, disconnectGoogleBusiness, beginInstagramDirectConnection, disconnectInstagramDirect, beginLinkedInConnection, beginXConnection, beginYouTubeConnection, cancelPost, connectChannel,
   disconnectLinkedIn, disconnectX, disconnectYouTube, ProviderConfigurationError, PostingSlotUnavailableError,
   approveForChannels, imageLimit, videoLimit, providerIds, providers, savePost, schedulePost,
-  transitionPost, WorkspaceAccessError, PlanLimitError,
+  transitionPost, workspaceTimeToDate, WorkspaceAccessError, PlanLimitError,
 } from '@cadencedesk/data';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
@@ -89,14 +89,22 @@ export async function approvePostAction(form: FormData) {
   });
 }
 
+/** The typed time, read in the time zone the form showed, so changing the workspace's zone meanwhile can't shift it. */
+function dueFromForm(form: FormData) {
+  const local = z.iso.datetime({ local: true, precision: -1 }).parse(form.get('dueAt'));
+  const zone = z.string().min(1).max(100).parse(form.get('timeZone'));
+  const date = workspaceTimeToDate(local, zone);
+  if (!date) throw new WorkspaceAccessError('That time does not exist on that day because the clocks change. Choose another time.');
+  if (date.getTime() <= Date.now()) throw new WorkspaceAccessError(`Choose a future time (${zone}).`);
+  return date;
+}
+
 function whenFromForm(form: FormData): Date | 'next' | null {
   const mode = form.get('mode');
   if (mode === 'approve') return null;
   if (mode === 'next') return 'next';
   if (mode === 'now') return new Date();
-  const date = new Date(`${z.iso.datetime({ local: true, precision: -1 }).parse(form.get('dueAt'))}:00Z`);
-  if (!Number.isFinite(date.getTime()) || date.getTime() <= Date.now()) throw new WorkspaceAccessError('Choose a future UTC time.');
-  return date;
+  return dueFromForm(form);
 }
 
 /** Approve a post awaiting approval for the ticked channels, then post now, schedule, or just approve. */
@@ -115,13 +123,7 @@ export async function schedulePostAction(form: FormData) {
     if (!form.getAll('channel').length) throw new WorkspaceAccessError('Tick at least one channel to post to.');
     const channels = z.array(z.uuid()).min(1).max(20).parse(form.getAll('channel'));
     if (form.get('mode') === 'next') return schedulePost(actor, slug, postId, revision, channels, 'next');
-    const publishNow = form.get('mode') === 'now';
-    const date = publishNow
-      ? new Date()
-      : new Date(`${z.iso.datetime({ local: true, precision: -1 }).parse(form.get('dueAt'))}:00Z`);
-    if (!publishNow && (!Number.isFinite(date.getTime()) || date.getTime() <= Date.now())) {
-      throw new WorkspaceAccessError('Choose a future UTC time.');
-    }
+    const date = form.get('mode') === 'now' ? new Date() : dueFromForm(form);
     return schedulePost(actor, slug, postId, revision, channels, date);
   });
 }

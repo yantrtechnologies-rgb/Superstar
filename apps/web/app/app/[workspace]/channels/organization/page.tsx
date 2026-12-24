@@ -28,7 +28,7 @@ export default async function ChannelOrganization({ params, searchParams }: {
     <>
       <Link href={`/app/${workspace}/channels`}>Back to channels</Link>
       <h1>Channel groups and posting slots</h1>
-      <p>Posting slots use {settings.timeZone}.</p>
+      <p>Posting slots use {settings.timeZone}.{canManage && <> <Link href={`/app/${workspace}/settings#time-zone`}>Change time zone</Link></>}</p>
       {status && Object.hasOwn(messages, status) && <p role="status">{messages[status]}</p>}
       {canManage && (
         <form action={createGroupAction} className="identity-form">
@@ -47,7 +47,7 @@ export default async function ChannelOrganization({ params, searchParams }: {
       {settings.channels.length ? <ul className="post-list">{settings.channels.map((channel) => (
         <li key={channel.id}>
           <article>
-            <h2>#{channel.name}</h2>
+            <h2>{channel.name}</h2>
             {canManage ? (
               <form action={assignGroupAction} className="identity-form">
                 <input type="hidden" name="workspace" value={workspace} />

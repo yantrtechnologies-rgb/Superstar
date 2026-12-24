@@ -1,5 +1,6 @@
 export { prisma } from './client';
 export * from './workspaces';
+export { dateToWorkspaceTime, updateWorkspaceTimeZone, workspaceTimeToDate } from './workspace-time';
 export * from './discord';
 export * from './discord-install';
 export { appLinkQuery, normalizeWhatsappNumber, notifyWhatsappUsers, sendWhatsappReminder, sendWhatsappTemplate, setWhatsappNumber, whatsappConfigured, WhatsappNumberError, type WhatsappResult } from './whatsapp';

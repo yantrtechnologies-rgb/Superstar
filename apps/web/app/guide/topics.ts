@@ -55,7 +55,7 @@ export const guideTopics: GuideTopic[] = [
           'Workspaces you belong to, with your role. Press one to open it.',
           'If someone invited you, press **Accept invitation**. Sign in with the email address the invitation was sent to.',
           'To make your own, type a **workspace name**, such as your business name.',
-          'Type your **time zone**, such as Asia/Kolkata, Europe/London or America/New_York. The calendar and posting slots use it, so change it from UTC.',
+          'Type your **time zone**, such as Asia/Kolkata, Europe/London or America/New_York. The calendar and posting slots use it, so change it from UTC. You can [change it later](/guide/team#time-zone) too.',
           'Press **Create workspace**.',
         ],
       },
@@ -352,7 +352,7 @@ export const guideTopics: GuideTopic[] = [
         id: 'approve', title: 'Approve a post', where: 'Posts → Awaiting approval', image: 'approve', alt: 'The Approve and post panel',
         steps: [
           'Check the **channels** and tick or untick them.',
-          'To schedule it, choose a **date and time in UTC**, not your local time. For India, take 5 hours 30 minutes off: 10:00 in India is 04:30 UTC.',
+          'To schedule it, choose a **date and time**. The label shows the time zone it uses, which is your workspace’s.',
           'Press **Approve & post now**, **Approve & schedule**, **Approve & use next free slot**, or **Approve only** to choose a time later.',
           'Or press **Create client review link** to ask a client first.',
         ],
@@ -624,6 +624,15 @@ export const guideTopics: GuideTopic[] = [
         },
       },
       {
+        id: 'time-zone', title: 'Change the time zone', where: 'Team settings → Time zone', image: 'time-zone', alt: 'The Time zone section of Team settings',
+        steps: ['Choose your **time zone**, such as Asia/Kolkata.', 'Press **Save time zone**.'],
+        points: [
+          'The calendar, posting slots and approval times use it. Only owners and admins can change it.',
+          'Posts already scheduled still go out at the same moment. The calendar just shows that moment in the new time zone.',
+          'Posting slots keep their clock time: a 10:00 slot becomes 10:00 in the new time zone.',
+        ],
+      },
+      {
         id: 'api-keys', title: 'API keys for developers', where: 'Team settings → Manage API keys', image: 'api-keys', alt: 'The form for creating an API key',
         steps: [
           'Name the key after what will use it.',
@@ -703,7 +712,7 @@ export const guideTopics: GuideTopic[] = [
       },
       {
         id: 'time', title: 'A post is at the wrong time',
-        points: ['**Create post** uses your device’s time, the **calendar** uses the workspace’s time zone, and the **approval panel** uses UTC.', 'If the calendar shows UTC, the workspace was created with UTC as its time zone. [Contact us](/contact) to change it.'],
+        points: ['**Create post** uses your device’s time, the **calendar** and the **approval panel** use the workspace’s time zone.', 'If the calendar shows the wrong time zone, an owner or admin can [change it in Team settings](/guide/team#time-zone).'],
       },
       {
         id: 'upload', title: 'A file won’t upload',

@@ -269,6 +269,44 @@ test('connect YouTube and X through their OAuth callbacks and enable destination
   }
 });
 
+test('an owner changes the time zone, and approval times use it', async ({ page }) => {
+  const { prisma } = await import('../../packages/data/dist/index.js');
+  const email = `zone-owner-${randomUUID()}@example.invalid`;
+  await signIn(page, email);
+  const path = await createWorkspace(page, 'Saffron Studio');
+  const workspace = await prisma.workspace.findUniqueOrThrow({ where: { slug: path.split('/').at(-1) } });
+  try {
+    await prisma.channel.create({
+      data: { workspaceId: workspace.id, provider: 'discord', name: '#saffron-news',
+        externalId: '123456789012345681', guildId: '123456789012345680' },
+    });
+    await page.goto(path + '/settings');
+    await page.getByLabel('Workspace time zone').selectOption('Asia/Kolkata');
+    await page.getByRole('button', { name: 'Save time zone' }).click();
+    await expect(page.getByRole('status')).toHaveText('Time zone saved.');
+    await expect(page.getByLabel('Workspace time zone')).toHaveValue('Asia/Kolkata');
+
+    await page.goto(path + '/channels/organization');
+    await expect(page.getByText('Posting slots use Asia/Kolkata.')).toBeVisible();
+    await expect(page.getByRole('heading', { name: '#saffron-news', exact: true })).toBeVisible();
+
+    await composePost(page, path, 'Saffron opens at ten', ['#saffron-news']);
+    await page.getByRole('button', { name: 'Submit for approval' }).click();
+    await expect(page).toHaveURL(/\/posts\?status=in_review$/);
+    const day = new Date(Date.now() + 3 * 86_400_000).toISOString().slice(0, 10);
+    const post = page.getByRole('article');
+    await post.getByLabel(/^Date and time for .*\(Asia\/Kolkata\)$/).fill(`${day}T10:00`);
+    await post.getByRole('button', { name: 'Approve & schedule' }).click();
+    await expect(post.getByText('#saffron-news · scheduled')).toBeVisible();
+    const saved = await prisma.post.findFirstOrThrow({ where: { workspaceId: workspace.id } });
+    expect(saved.scheduledAt?.toISOString()).toBe(`${day}T04:30:00.000Z`);
+  } finally {
+    await prisma.workspace.delete({ where: { id: workspace.id } });
+    await prisma.user.delete({ where: { email } });
+    await prisma.$disconnect();
+  }
+});
+
 test('client review stays bound to the draft revision and client group slots populate the agenda', async ({ browser, page }) => {
   const { prisma } = await import('../../packages/data/dist/index.js');
   const email = `review-owner-${randomUUID()}@example.invalid`;

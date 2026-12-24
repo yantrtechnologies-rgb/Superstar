@@ -1,4 +1,4 @@
-import { postMediaJobs, aiQueue, aiQueueTabs, type AiQueueTab, aiQuote, canApprovePosts, canManageTeam, feedPresets, canWritePosts, listChannels, listRssRules, rssConfigured } from '@cadencedesk/data';
+import { postMediaJobs, aiQueue, aiQueueTabs, type AiQueueTab, aiQuote, canApprovePosts, canManageTeam, feedPresets, canWritePosts, dateToWorkspaceTime, listChannels, listRssRules, rssConfigured } from '@cadencedesk/data';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getMembership, requireUser } from '../../../../lib/require-user';
@@ -105,7 +105,8 @@ export default async function Automations({ params, searchParams }: {
                 )}
                 {tab === 'awaiting' && canApprove && item.post?.state === 'IN_REVIEW' && (
                   <ApprovePanel workspace={workspace} postId={item.post.id} revision={item.post.revision} channels={channels}
-                    checked={item.post.revisions[0]?.channelIds ?? []} back="automations" earliest={new Date(Date.now() + 60_000).toISOString().slice(0, 16)} />
+                    checked={item.post.revisions[0]?.channelIds ?? []} back="automations" earliest={dateToWorkspaceTime(new Date(Date.now() + 60_000), membership.workspace.timeZone)}
+                    timeZone={membership.workspace.timeZone} />
                 )}
                 {item.post && <PostMediaButtons workspace={workspace} postId={item.post.id} state={item.post.state} jobs={mediaJobs.get(item.post.id) ?? []} back="automations" />}
                 {item.post?.aiNote && (

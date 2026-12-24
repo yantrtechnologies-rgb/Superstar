@@ -472,6 +472,18 @@ test('shared posting slots handle DST gaps, repeated hours and occupied minutes'
   assert.equal(next.toISOString(), '2026-11-08T06:30:00.000Z');
 });
 
+test('typed times are read in the workspace time zone', async () => {
+  const { workspaceTimeToDate, dateToWorkspaceTime } = await import('@cadencedesk/data');
+  const iso = (local, zone) => workspaceTimeToDate(local, zone)?.toISOString();
+  assert.equal(iso('2026-12-25T10:00', 'Asia/Kolkata'), '2026-12-25T04:30:00.000Z');
+  assert.equal(iso('2026-07-01T10:00', 'America/New_York'), '2026-07-01T14:00:00.000Z');
+  // 02:30 is skipped when the clocks go forward; 01:30 happens twice when they go back, and the first one counts.
+  assert.equal(iso('2026-03-08T02:30', 'America/New_York'), undefined);
+  assert.equal(iso('2026-11-01T01:30', 'America/New_York'), '2026-11-01T05:30:00.000Z');
+  assert.equal(iso('2026-12-25T10:00', 'Not/AZone'), undefined);
+  assert.equal(dateToWorkspaceTime(new Date('2026-12-25T04:30:00Z'), 'Asia/Kolkata'), '2026-12-25T10:00');
+});
+
 test('review link access expires, revokes, and closes after a change request', async () => {
   const {
     createReviewLink, revokeReviewLink, reviewPreview, respondToReview, WorkspaceAccessError,

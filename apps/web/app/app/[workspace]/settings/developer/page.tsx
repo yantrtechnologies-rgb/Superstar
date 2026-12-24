@@ -48,7 +48,7 @@ export default async function DeveloperSettings({ params }: { params: Promise<{ 
       </section>
       <section>
         <h2>Scheduling and content calendar</h2>
-        <p>Connected destinations use the same durable scheduler. Approve a post, choose an exact UTC time, publish immediately, or use the next workspace posting slot. Scheduled content appears in the workspace Agenda in the configured workspace time zone.</p>
+        <p>Connected destinations use the same durable scheduler. Approve a post, choose an exact time, publish immediately, or use the next workspace posting slot. Scheduled content appears in the workspace Agenda in the configured workspace time zone.</p>
       </section>
     </>
   );

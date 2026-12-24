@@ -4,8 +4,9 @@ import {
   acceptInvitation, createWorkspace, inviteMember, ownerInvitationRoles, PasswordLoginError, passwordSchema, setUserPassword,
   WorkspaceAccessError,
   PlanLimitError,
-  deleteWorkspace, WorkspaceDeletionError, unregisterPushDevice, prisma, setWhatsappNumber, WhatsappNumberError,
+  deleteWorkspace, WorkspaceDeletionError, updateWorkspaceTimeZone, unregisterPushDevice, prisma, setWhatsappNumber, WhatsappNumberError,
 } from '@cadencedesk/data';
+import { revalidatePath } from 'next/cache';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { z } from 'zod';
@@ -83,6 +84,23 @@ export async function inviteMemberAction(form: FormData) {
     redirect(`${settings}?status=email-failed`);
   }
   redirect(`${settings}?status=invited`);
+}
+
+export async function updateTimeZoneAction(form: FormData) {
+  const user = await requireUser();
+  const slug = z.string().regex(/^[a-z0-9-]{1,64}$/).safeParse(form.get('slug'));
+  if (!slug.success) redirect('/app');
+  const settings = `/app/${slug.data}/settings`;
+  const timeZone = workspaceFields.shape.timeZone.safeParse(form.get('timeZone'));
+  if (!timeZone.success) redirect(`${settings}?status=time-zone-invalid#time-zone`);
+  try {
+    await updateWorkspaceTimeZone(user.id, slug.data, timeZone.data);
+  } catch (error) {
+    if (error instanceof WorkspaceAccessError) redirect(`${settings}?status=time-zone-denied#time-zone`);
+    throw error;
+  }
+  revalidatePath(`/app/${slug.data}`, 'layout');
+  redirect(`${settings}?status=time-zone-saved#time-zone`);
 }
 
 export async function deleteWorkspaceAction(form: FormData) {
