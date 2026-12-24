@@ -61,6 +61,7 @@ export default async function WorkspaceLayout({ children, params }: {
                 <p>Signed in as<br /><strong>{user.email}</strong></p>
                 <Link href="/app">All workspaces</Link>
                 <Link href={`/app/${workspace}/settings`}>Team settings</Link>
+                <Link href="/guide">User guide</Link>
                 <form action={logoutAction}><button type="submit" className="btn">Sign out</button></form>
               </div>
             </details>

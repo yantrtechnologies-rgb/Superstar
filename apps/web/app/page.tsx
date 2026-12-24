@@ -30,6 +30,7 @@ export default function Home() {
           <div>
             <a className="hide-sm" href="#features">Features</a>
             <a className="hide-sm" href="#channels">Channels</a>
+            <Link className="hide-sm" href="/guide">Guide</Link>
             <Link href="/pricing">View plans</Link>
             <Link href="/login" className="btn btn-outline btn-pill">Sign in</Link>
           </div>
@@ -41,7 +42,7 @@ export default function Home() {
           <p>Superstar brings your channels, your team and your clients into one workspace. Draft with AI, collect approvals, then schedule to every network at once.</p>
           <div className="landing-actions">
             <Link href={connect} className="btn btn-light btn-pill">Connect your channels →</Link>
-            <a href="#features" className="btn btn-outline btn-pill">See how it works</a>
+            <Link href="/guide" className="btn btn-outline btn-pill">See how it works</Link>
           </div>
           <ul className="provider-strip" aria-label="Supported networks" id="channels">
             {providers.map(([id, mark, name]) => <li key={id} data-provider={id} title={name}><span aria-hidden="true">{mark}</span><span className="sr-only">{name}</span></li>)}

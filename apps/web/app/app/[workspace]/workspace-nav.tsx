@@ -21,6 +21,7 @@ const icons = {
   content: icon(<><path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z" /><circle cx="7.5" cy="7.5" r="1.5" /></>),
   inbox: icon(<><path d="M4 5.5h16v10H14l-2 3-2-3H4z" /><path d="M8 9.5h8M8 12.5h5" /></>),
   reminders: icon(<><circle cx="12" cy="13" r="7.5" /><path d="M12 9.5V13l2.5 2M4.5 4.5l3 -2M19.5 4.5l-3-2" /></>),
+  guide: icon(<><path d="M12 6.5C10 5 7 4.5 3.5 4.5v14c3.5 0 6.5.5 8.5 2 2-1.5 5-2 8.5-2v-14c-3.5 0-6.5.5-8.5 2z" /><path d="M12 6.5v14" /></>),
   billing: icon(<><rect x="2.5" y="5" width="19" height="14" rx="2.5" /><path d="M2.5 10h19M6.5 15h4" /></>),
 };
 
@@ -53,6 +54,12 @@ export function WorkspaceNav({ workspace, canManage }: { workspace: string; canM
               </Link>
             );
           })}
+          {title === 'Workspace' && (
+            <Link href="/guide" data-item="guide">
+              <span className="nav-icon" data-item="guide">{icons.guide}</span>
+              <span className="nav-text">User guide</span>
+            </Link>
+          )}
         </div>
       ))}
     </nav>

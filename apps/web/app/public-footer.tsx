@@ -7,6 +7,7 @@ export function PublicFooter() {
     <footer className="public-footer">
       <Link href="/" className="wordmark">Superstar</Link>
       <nav aria-label="Footer">
+        <Link href="/guide">User guide</Link>
         <Link href="/pricing">Pricing</Link>
         <Link href="/contact">Contact</Link>
         <Link href="/legal/privacy">Privacy</Link>

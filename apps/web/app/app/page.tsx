@@ -133,6 +133,7 @@ export default async function WorkspaceDirectory({ searchParams }: { searchParam
           <SubmitButton pending="Saving…">{passwordSet ? 'Change password' : 'Save password'}</SubmitButton>
         </form>
       </section>
+      <p><Link href="/guide">User guide</Link></p>
       <form action={logoutAction}><button type="submit">Sign out</button></form>
     </main>
   );
