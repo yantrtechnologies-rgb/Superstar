@@ -376,6 +376,7 @@ details > summary { cursor: pointer; color: var(--accent-text); font-weight: 600
 .post-list { display: grid; gap: 1rem; margin-block: 1.25rem; padding: 0; list-style: none; }
 .post-list > li { padding: 1.25rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
 .post-list h2 { margin-top: 0; }
+.post-list h3 { margin-top: 0; font-size: 1.05rem; font-weight: 700; }
 .post-list article > * + * { margin-top: .75rem; }
 .post-list time { color: var(--accent-text); font-size: .85rem; font-weight: 650; }
 .post-content { white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -955,3 +956,20 @@ html[data-currency="USD"] .in-inr { display: none; }
 .guide-page article section > ul { list-style: disc; }
 .guide-page .public-nav a { white-space: nowrap; }
 .guide-page a.btn-primary { margin-top: .75rem; }
+
+/* Analytics: results of published posts. On a phone each post becomes a block with its numbers underneath. */
+.workspace-content .results-table { overflow-x: auto; margin-block: 1rem; }
+.workspace-content .results-table :is(th, td) { padding: .75rem .9rem .75rem 0; border-bottom: 1px solid var(--line); text-align: right; vertical-align: top; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.workspace-content .results-table tr > :first-child { text-align: left; white-space: normal; overflow-wrap: anywhere; }
+.workspace-content .results-table tbody th { font-size: .92rem; font-weight: 600; letter-spacing: normal; text-transform: none; }
+.workspace-content .results-table small { display: block; margin-top: .25rem; color: var(--muted); font-size: .8rem; font-weight: 400; }
+.workspace-content .results-note { margin-block: 0 1rem; }
+@media (max-width: 640px) {
+  .workspace-content .results-totals { grid-template-columns: 1fr 1fr; }
+  .workspace-content .results-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .workspace-content .results-table :is(table, tbody) { display: block; }
+  .workspace-content .results-table tr { display: flex; flex-wrap: wrap; gap: .35rem 1.25rem; padding-block: .85rem; border-bottom: 1px solid var(--line); }
+  .workspace-content .results-table :is(th, td) { padding: 0; border: 0; }
+  .workspace-content .results-table tbody th { flex: 1 0 100%; }
+  .workspace-content .results-table td::before { content: attr(data-label) ' '; color: var(--muted); font-size: .8rem; }
+}

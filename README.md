@@ -93,7 +93,7 @@ In **Posts**, select destinations and request approval. Create a client review l
 
 In **Channels → Channel groups and posting slots**, create groups, assign channels and add weekly times in the workspace time zone. **Use next shared slot** searches for a time configured for every approved destination. The agenda can be filtered by client group.
 
-In **Analytics**, refresh a Telegram channel to import its current member count. The worker records observations and keeps the previous values when a refresh fails. The date selector filters observation history. [Telegram getChatMemberCount](https://core.telegram.org/bots/api#getchatmembercount)
+In **Analytics**, refresh a Telegram channel to import its current member count. The worker records observations and keeps the previous values when a refresh fails. The date selector filters observation history. **Post results** lists Facebook Page and Instagram posts published from Superstar with likes, comments and Facebook shares; the worker refreshes them for 30 days. Views and reach stay off until Meta approves the insights permissions and `META_INSIGHTS_ENABLED=true` is set. [Telegram getChatMemberCount](https://core.telegram.org/bots/api#getchatmembercount)
 
 ## AI Studio and RSS automations
 

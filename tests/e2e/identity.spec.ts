@@ -412,6 +412,47 @@ test('analytics distinguishes a recorded zero from unavailable metrics', async (
   }
 });
 
+test('analytics lists post results and tells a zero from a number the network did not give', async ({ page }) => {
+  const { prisma } = await import('../../packages/data/dist/index.js');
+  const email = `results-${randomUUID()}@example.invalid`;
+  await signIn(page, email);
+  const path = await createWorkspace(page, 'Results Studio');
+  const workspace = await prisma.workspace.findUniqueOrThrow({ where: { slug: path.split('/').at(-1) } });
+  try {
+    const channel = await prisma.channel.create({
+      data: { workspaceId: workspace.id, provider: 'facebook', externalId: '100000000000001', name: 'Studio Page' },
+    });
+    const publish = (content: string, daysAgo: number, result?: object) => prisma.post.create({ data: {
+      workspaceId: workspace.id, state: 'SCHEDULED',
+      revisions: { create: { number: 1, content, channelIds: [channel.id] } },
+      destinations: { create: {
+        channelId: channel.id, revision: 1, state: 'PUBLISHED', startedAt: new Date(Date.now() - daysAgo * 86_400_000),
+        externalId: `100000000000001_${randomUUID().replace(/\D/g, '')}`,
+        ...(result ? { result: { create: { checkedAt: new Date(), collectedAt: new Date(), ...result } } } : {}),
+      } },
+    } });
+    await publish('Spring opening', 1, { likes: 1234, comments: 0, shares: 6 });
+    await publish('Quiet update', 2, { likes: 6, comments: null, shares: 0 });
+    await publish('Older notice', 20);
+    await page.goto(`${path}/analytics`);
+    const cells = (name: string) => page.getByRole('row').filter({ hasText: name }).getByRole('cell');
+    await expect(cells('Spring opening')).toHaveText(['1,234', '0', '6']);
+    await expect(cells('Quiet update')).toHaveText(['6', '–', '0']);
+    await expect(page.getByText('Not checked yet')).toBeVisible();
+    await expect(page.locator('.stat-card').filter({ hasText: 'Likes' })).toContainText('1,240');
+    // Views and reach appear only once a network has given them.
+    await expect(page.getByRole('columnheader', { name: 'Views' })).toHaveCount(0);
+    await page.getByLabel('Date range').selectOption('7');
+    await page.getByRole('button', { name: 'Apply date range' }).click();
+    await expect(page.getByText('Older notice')).toHaveCount(0);
+    await expect(page.getByText('Spring opening')).toBeVisible();
+  } finally {
+    await prisma.workspace.delete({ where: { id: workspace.id } });
+    await prisma.user.delete({ where: { email } });
+    await prisma.$disconnect();
+  }
+});
+
 test('the Studio reserves and returns credits and Automations queues an approved feed', async ({ page }) => {
   const { prisma } = await import('../../packages/data/dist/index.js');
   const email = `studio-${randomUUID()}@example.invalid`;

@@ -480,14 +480,29 @@ export const guideTopics: GuideTopic[] = [
     ],
   },
   {
-    slug: 'analytics', icon: '📈', title: 'Analytics', summary: 'Follow the member count of your Telegram channels.',
+    slug: 'analytics', icon: '📈', title: 'Analytics', summary: 'See likes, comments and shares of your posts, and your Telegram member counts.',
     sections: [
+      {
+        id: 'post-results', title: 'See how your posts did', where: 'Analytics → Post results', image: 'analytics-results',
+        alt: 'Totals and a table of posts with their likes, comments and shares',
+        intro: 'Shows the Facebook Page and Instagram posts you published from Superstar, with their likes and comments, plus shares for Facebook posts.',
+        steps: [
+          'Choose **7, 30 or 90 days** at the top, then press **Apply date range**.',
+          'Read the totals, then the table: one row per post, newest first. Press a post’s text to open it on the network.',
+          'Press **Refresh results** to check the newest posts now. You can do this once every 5 minutes.',
+        ],
+        points: [
+          'Results update by themselves: every hour for the first two days, then twice a day until the post is 30 days old. After that the last numbers stay.',
+          'A dash (–) means the network didn’t give that number, for example when an Instagram account hides its likes.',
+          'Only posts published from Superstar are listed, not posts you made on the network itself.',
+        ],
+      },
       {
         id: 'members', title: 'See member counts', where: 'Analytics', image: 'analytics', alt: 'Telegram member counts by day',
         steps: ['Press **Refresh member count** to record a new number. You can do this once every 5 minutes.'],
         points: [
           'Choose **7, 30 or 90 days** at the top, then press **Apply date range**.',
-          'Only **Telegram** numbers are available today. Other channels say **Metrics are unavailable**, so check their results on the network itself.',
+          'Member counts are for **Telegram**. Facebook and Instagram channels show **Post results** instead. Other channels say **Metrics are unavailable**, so check their results on the network itself.',
         ],
       },
     ],

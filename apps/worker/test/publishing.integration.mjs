@@ -972,3 +972,95 @@ test('a reminder channel emails the post kit when due, and the post can be marke
     await prisma.$disconnect();
   }
 });
+
+test('post results are read from Facebook and Instagram, and a failed check keeps the last numbers', { timeout: 30_000 }, async () => {
+  const { collectDuePostResults, refreshPostResults, workspacePostResults } = await import('@cadencedesk/data');
+  const { sealToken } = await import('../../../packages/data/dist/token-vault.js');
+  const owner = await prisma.user.create({ data: { email: 'results-' + crypto.randomUUID() + '@example.invalid' } });
+  const outsider = await prisma.user.create({ data: { email: 'results-' + crypto.randomUUID() + '@example.invalid' } });
+  const workspace = await createWorkspace(owner.id, 'Results Fixture', 'UTC');
+  const saved = { ...process.env };
+  const originalFetch = globalThis.fetch;
+  Object.assign(process.env, {
+    TOKEN_ENCRYPTION_KEY: Buffer.alloc(32, 0x38).toString('base64'), APP_URL: 'https://superstar.example.invalid',
+    META_APP_ID: '123456', META_APP_SECRET: 'fixture-secret', META_GRAPH_VERSION: 'v27.0',
+  });
+  delete process.env.META_INSIGHTS_ENABLED;
+  const calls = [];
+  let gone = false;
+  globalThis.fetch = async (input, init) => {
+    const url = new URL(input instanceof Request ? input.url : input);
+    if (url.origin !== 'https://graph.facebook.com') return originalFetch(input, init);
+    assert.equal(init.headers.Authorization, 'Bearer fixture-page-token');
+    assert.equal(init.method, 'GET');
+    const [, , id, edge] = url.pathname.split('/');
+    calls.push(edge ? `${id}/${edge}` : id);
+    if (gone) return Response.json({ error: { code: 100, message: 'Object does not exist' } }, { status: 400 });
+    if (edge === 'insights') {
+      return Response.json({ data: [{ name: 'views', values: [{ value: 90 }] }, { name: 'reach', total_value: { value: 70 } }] });
+    }
+    const fields = url.searchParams.get('fields');
+    if (id === '11_22') {
+      assert.match(fields, /^reactions\.summary.*,shares$/);
+      return Response.json({ id, reactions: { data: [], summary: { total_count: 12 } }, comments: { data: [], summary: { total_count: 0 } } });
+    }
+    if (id === '33') {
+      // A Reel or video has no reactions or shares fields; asking for them would be an error.
+      assert.doesNotMatch(fields, /reactions|shares/);
+      return Response.json({ id, likes: { summary: { total_count: 4 } }, comments: { summary: { total_count: 1 } } });
+    }
+    return Response.json({ id, comments_count: 3 }); // this account hides its like count
+  };
+  try {
+    const channel = async (provider, externalId) => {
+      const created = await prisma.channel.create({ data: { workspaceId: workspace.id, provider, externalId, name: provider } });
+      await prisma.providerCredential.create({ data: {
+        channelId: created.id, accessExpiresAt: new Date(Date.now() + 86_400_000),
+        accessToken: sealToken('fixture-page-token', `${provider}/${workspace.id}/${created.id}/access`),
+      } });
+      return created;
+    };
+    const page = await channel('facebook', '11');
+    const account = await channel('instagram', '44');
+    const publish = (target, externalId, daysAgo = 1) => prisma.post.create({ data: {
+      workspaceId: workspace.id, state: 'SCHEDULED', revisions: { create: { number: 1, content: 'Post ' + externalId, channelIds: [target.id] } },
+      destinations: { create: { channelId: target.id, revision: 1, state: 'PUBLISHED', externalId, startedAt: new Date(Date.now() - daysAgo * 86_400_000) } },
+    } });
+    await publish(page, '11_22'); await publish(page, '33'); await publish(account, '55'); await publish(page, '11_99', 40);
+
+    const results = async () => Object.fromEntries((await workspacePostResults(owner.id, workspace.slug, new Date(0)))
+      .map(({ excerpt, result }) => [excerpt, result && [result.likes, result.comments, result.shares, result.views, result.reach]]));
+    await collectDuePostResults();
+    assert.deepEqual(calls.toSorted(), ['11_22', '33', '55'], 'no insights call before Meta approves it, and nothing for posts over 30 days old');
+    assert.deepEqual(await results(), {
+      'Post 11_22': [12, 0, 0, null, null], 'Post 33': [4, 1, null, null, null], 'Post 55': [null, 3, null, null, null], 'Post 11_99': null,
+    });
+    // Just checked: neither the worker nor the button asks again.
+    calls.length = 0;
+    await collectDuePostResults();
+    assert.equal(await refreshPostResults(owner.id, workspace.slug), 0);
+    assert.deepEqual(calls, []);
+    await assert.rejects(refreshPostResults(outsider.id, workspace.slug));
+    assert.deepEqual(await workspacePostResults(outsider.id, workspace.slug, new Date(0)), []);
+
+    const age = () => prisma.postResult.updateMany({ where: { destination: { post: { workspaceId: workspace.id } } }, data: { checkedAt: new Date(Date.now() - 2 * 60 * 60_000) } });
+    await age();
+    process.env.META_INSIGHTS_ENABLED = 'true';
+    await collectDuePostResults();
+    assert.deepEqual((await results())['Post 55'], [null, 3, null, 90, 70]);
+
+    // The post was deleted on the network: the last numbers stay, with the reason.
+    await age();
+    gone = true;
+    await collectDuePostResults();
+    assert.deepEqual((await results())['Post 11_22'].slice(0, 3), [12, 0, 0]);
+    const [row] = await workspacePostResults(owner.id, workspace.slug, new Date(Date.now() - 2 * 86_400_000));
+    assert.match(row.result.error, /deleted there/);
+  } finally {
+    globalThis.fetch = originalFetch;
+    process.env = saved;
+    await prisma.workspace.delete({ where: { id: workspace.id } });
+    await prisma.user.deleteMany({ where: { id: { in: [owner.id, outsider.id] } } });
+    await prisma.$disconnect();
+  }
+});

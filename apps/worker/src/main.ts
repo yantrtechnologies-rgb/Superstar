@@ -1,6 +1,6 @@
 import { NativeConnection, Worker } from '@temporalio/worker';
 import { Client, Connection } from '@temporalio/client';
-import { prisma, scheduleReviewedRssImports } from '@cadencedesk/data';
+import { collectDuePostResults, prisma, scheduleReviewedRssImports } from '@cadencedesk/data';
 import { createServer } from 'node:http';
 import { collectChannelMetric, dispatchAnalytics } from './analytics';
 import { dispatchAiJobs, reconcileAiJobs, runAiJob } from './ai';
@@ -50,6 +50,18 @@ async function dispatch(client: Client, stop: AbortSignal) {
   }
 }
 
+/** Likes, comments and other results of published posts. Runs apart from dispatch, so a slow network never delays posts. */
+async function pollPostResults(stop: AbortSignal) {
+  while (!stop.aborted) {
+    try {
+      await collectDuePostResults();
+    } catch (error) {
+      console.error(JSON.stringify({ event: 'worker.step_failed', step: 'post_results', error: error instanceof Error ? error.message.slice(0, 300) : 'unknown' }));
+    }
+    await setTimeout(60_000, undefined, { signal: stop }).catch(() => undefined);
+  }
+}
+
 async function main() {
   const address = process.env.TEMPORAL_ADDRESS ?? 'localhost:7233';
   const namespace = process.env.TEMPORAL_NAMESPACE ?? 'default';
@@ -71,7 +83,7 @@ async function main() {
         response.end(JSON.stringify({ status: running ? 'ready' : 'unavailable' }));
       });
       const stop = new AbortController();
-      const polling = dispatch(client, stop.signal);
+      const polling = Promise.all([dispatch(client, stop.signal), pollPostResults(stop.signal)]);
       try {
         server.listen(3002, '127.0.0.1'); // health check: this machine only
         await worker.run();

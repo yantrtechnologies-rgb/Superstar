@@ -1,12 +1,15 @@
-import { canWritePosts, getProvider, workspaceMetrics } from '@cadencedesk/data';
+import { canWritePosts, getProvider, resultProviders, workspaceMetrics, workspacePostResults } from '@cadencedesk/data';
 import { notFound } from 'next/navigation';
 import Link from 'next/link';
 import { getMembership, requireUser } from '../../../../lib/require-user';
 import { refreshMetricAction } from './actions';
+import { PostResults } from './post-results';
 
 const messages: Record<string, string> = {
   queued: 'Refresh queued. Open the latest results to check progress.',
   recent: 'A refresh already ran in the current five-minute window.',
+  results: 'Results refreshed.',
+  'results-recent': 'Results are already up to date. You can refresh again in five minutes.',
   unavailable: 'This channel cannot be refreshed from your account.',
 };
 
@@ -18,7 +21,9 @@ export default async function Analytics({ params, searchParams }: {
   const membership = await getMembership(user.id, workspace);
   if (!membership) notFound();
   const windowDays = days === '7' || days === '90' ? Number(days) : 30;
-  const channels = await workspaceMetrics(user.id, workspace, new Date(Date.now() - windowDays * 86_400_000));
+  const start = new Date(Date.now() - windowDays * 86_400_000);
+  const [channels, results] = await Promise.all([workspaceMetrics(user.id, workspace, start), workspacePostResults(user.id, workspace, start)]);
+  const hasResults = (provider: string) => (resultProviders as readonly string[]).includes(provider);
   const date = new Intl.DateTimeFormat('en', { dateStyle: 'medium', timeStyle: 'short', timeZone: membership.workspace.timeZone });
   const number = new Intl.NumberFormat('en');
   return (
@@ -36,6 +41,9 @@ export default async function Analytics({ params, searchParams }: {
       {status && Object.hasOwn(messages, status) && <p role="status">{messages[status]}</p>}
       {channels.some(({ metricJobs }) => metricJobs[0]?.state === 'QUEUED') &&
         <Link href={`/app/${workspace}/analytics?days=${windowDays}`}>Check refresh status</Link>}
+      {channels.some(({ provider }) => hasResults(provider)) &&
+        <PostResults rows={results} workspace={workspace} days={windowDays} date={date} canRefresh={canWritePosts(membership.role)} />}
+      {channels.length > 0 && <h2>Channels</h2>}
       {channels.length ? <ul className="post-list">{channels.map((channel) => {
         const supported = channel.provider === 'telegram';
         const history = channel.snapshots;
@@ -44,7 +52,7 @@ export default async function Analytics({ params, searchParams }: {
         return (
           <li key={channel.id}>
             <article>
-              <h2>{channel.name}</h2>
+              <h3>{channel.name}</h3>
               <p>{getProvider(channel.provider)?.name ?? channel.provider}</p>
               {supported ? (
                 <>
@@ -67,7 +75,7 @@ export default async function Analytics({ params, searchParams }: {
                     </form>
                   )}
                 </>
-              ) : <p>Metrics are unavailable for this provider.</p>}
+              ) : <p>{hasResults(channel.provider) ? 'See this channel’s posts under Post results.' : 'Metrics are unavailable for this provider.'}</p>}
             </article>
           </li>
         );

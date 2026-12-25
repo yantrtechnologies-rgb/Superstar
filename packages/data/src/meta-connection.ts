@@ -3,6 +3,7 @@ import { createHash, createHmac, randomBytes } from 'node:crypto';
 import { Prisma } from '@prisma/client';
 import { z } from 'zod';
 import { prisma } from './client';
+import { metaInsightsEnabled } from './meta-insights';
 import { ProviderConfigurationError } from './provider-contract';
 import { openToken, sealToken, vaultConfigured } from './token-vault';
 import { canManageTeam, WorkspaceAccessError } from './workspaces';
@@ -82,6 +83,8 @@ export async function beginMetaConnection(userId: string, slug: string, provider
   // pages_read_user_content / instagram_manage_comments let the comments inbox read and answer comments.
   if (provider === 'facebook') scopes.push('pages_manage_posts', 'pages_manage_engagement', 'pages_read_user_content');
   else scopes.push('instagram_basic', 'instagram_content_publish', 'instagram_manage_comments');
+  // Views and reach of published posts; requested but not required.
+  if (metaInsightsEnabled()) scopes.push(provider === 'facebook' ? 'read_insights' : 'instagram_manage_insights');
   const configId = config.configId(provider);
   url.search = new URLSearchParams({
     client_id: config.appId, redirect_uri: config.callback, state, response_type: 'code',

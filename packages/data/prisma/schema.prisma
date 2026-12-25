@@ -287,6 +287,7 @@ model Destination {
   channel     Channel      @relation(fields: [channelId], references: [id], onDelete: NoAction)
   outbox      OutboxEvent?
   attempts    PublishAttempt[]
+  result      PostResult?
 
   @@index([postId, revision])
   @@index([state, startedAt])
@@ -444,6 +445,24 @@ enum MetricJobState {
   QUEUED
   COLLECTED
   UNAVAILABLE
+}
+
+/// Latest likes, comments and other numbers of a published Facebook or Instagram post (null: not given by the network).
+model PostResult {
+  destinationId String      @id @db.Uuid @map("destination_id")
+  likes         Int?
+  comments      Int?
+  shares        Int?
+  saves         Int?
+  views         Int?
+  reach         Int?
+  checkedAt     DateTime    @map("checked_at")
+  /// When the numbers above were last read; checks that fail keep the older numbers.
+  collectedAt   DateTime?   @map("collected_at")
+  error         String?
+  destination   Destination @relation(fields: [destinationId], references: [id], onDelete: Cascade)
+
+  @@map("post_results")
 }
 
 model MetricJob {

@@ -6,6 +6,7 @@ import { Prisma } from '@prisma/client';
 import { z } from 'zod';
 import { prisma } from './client';
 import { type InstagramCall, publishInstagramMedia } from './instagram-publish';
+import { metaInsightsEnabled } from './meta-insights';
 import { assertChannelCapacity } from './plans';
 import { type OAuthProviderAdapter, ProviderConfigurationError } from './provider-contract';
 import { openToken, sealToken, vaultConfigured } from './token-vault';
@@ -53,7 +54,9 @@ export async function beginInstagramDirectConnection(userId: string, slug: strin
   } });
   const url = new URL('https://www.instagram.com/oauth/authorize');
   url.search = new URLSearchParams({
-    client_id: config.appId, redirect_uri: config.callback, response_type: 'code', scope: scopes.join(','), state,
+    client_id: config.appId, redirect_uri: config.callback, response_type: 'code', state,
+    // Views and reach are requested once Meta has approved them, but not required.
+    scope: [...scopes, ...(metaInsightsEnabled() ? ['instagram_business_manage_insights'] : [])].join(','),
     // Always ask for the Instagram login, so nobody connects the browser's signed-in account by accident.
     force_reauth: 'true', enable_fb_login: '0',
   }).toString();
@@ -167,6 +170,13 @@ function caller(token: string, version: string): InstagramCall {
     if (error?.is_transient || [1, 2, 4, 17, 32, 613].includes(error?.code ?? 0)) return { kind: 'retry', delayMs: 60_000 };
     return { kind: 'failed', error: error?.message ? `Instagram rejected the post: ${error.message}` : 'Instagram rejected the post.' };
   };
+}
+
+/** Reads from the connected account (post results); null when the connection expired. */
+export async function instagramDirectCall(channelId: string, workspaceId: string): Promise<InstagramCall | null> {
+  const config = settings();
+  const token = config && await access(channelId, workspaceId);
+  return config && token ? caller(token, config.version) : null;
 }
 
 export async function disconnectInstagramDirect(userId: string, slug: string, channelId: string) {

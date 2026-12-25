@@ -17,6 +17,7 @@ export * from './linkedin-connection';
 export * from './channel-settings';
 export * from './review';
 export * from './analytics';
+export { collectDuePostResults, refreshPostResults, resultProviders, workspacePostResults, type PostNumbers } from './post-results';
 export { telegramMemberCount } from './telegram';
 export { nextAvailableSlot, PostingSlotUnavailableError } from './next-slot';
 export * from './ai';
