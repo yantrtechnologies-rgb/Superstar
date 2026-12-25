@@ -17,6 +17,8 @@ const HOUR = 60 * 60_000;
 const DAY = 24 * HOUR;
 /** Results are collected for this long after publishing; the last numbers stay visible afterwards. */
 const COLLECT_FOR = 30 * DAY;
+/** The button reaches as far back as the longest date range on the Analytics page. */
+const REFRESH_FOR = 90 * DAY;
 
 /** null means the network didn't give this number, which is different from zero. */
 export type PostNumbers = {
@@ -62,7 +64,7 @@ async function readFacebook(call: InstagramCall, id: string): Promise<Outcome> {
   // Feed posts are "<page>_<post>". Videos and Reels have a plain id, which has likes but no reactions or shares.
   const feedPost = id.includes('_');
   const fields = [feedPost ? 'reactions.summary(total_count).limit(0)' : 'likes.summary(true).limit(0)',
-    `comments.summary(${feedPost ? 'total_count' : 'true'}).limit(0)`, ...(feedPost ? ['shares'] : [])];
+    `comments.filter(stream).summary(${feedPost ? 'total_count' : 'true'}).limit(0)`, ...(feedPost ? ['shares'] : [])];
   const result = await call(`${id}?fields=${encodeURIComponent(fields.join(','))}`);
   if (result.kind !== 'ok') return unread(result.kind);
   const post = facebookPost.safeParse(result.json);
@@ -163,7 +165,7 @@ export async function refreshPostResults(userId: string, slug: string) {
   if (!membership || !canWritePosts(membership.role)) throw new WorkspaceAccessError('Results refresh unavailable.');
   return collectAll(await prisma.destination.findMany({
     where: {
-      ...collectable(new Date(Date.now() - COLLECT_FOR)),
+      ...collectable(new Date(Date.now() - REFRESH_FOR)),
       channel: { workspaceId: membership.workspaceId, provider: { in: [...resultProviders] } },
       OR: [{ result: { is: null } }, { result: { is: { checkedAt: { lt: new Date(Date.now() - 5 * 60_000) } } } }],
     },

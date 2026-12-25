@@ -43,7 +43,7 @@ export function PostResults({ rows, workspace, days, date, canRefresh }: {
                     <th scope="row" role="rowheader">
                       {row.permalink ? <a href={row.permalink} target="_blank" rel="noreferrer">{title}</a> : title}
                       <small>{row.channel.name} · {networks[row.channel.provider]}{formats[row.format]}{row.startedAt && <> · <time dateTime={row.startedAt.toISOString()}>{date.format(row.startedAt)}</time></>}</small>
-                      {!row.result && <small>Not checked yet</small>}
+                      {!row.result && <small>Not checked yet. Press Refresh results to check it.</small>}
                       {row.result?.error && <small>{row.format === 'story' ? 'Results of a Story are only available while it is showing.' : row.result.error}</small>}
                     </th>
                     {shown.map(([key, label]) => <td key={key} role="cell" data-label={label}>{row.result?.[key] == null ? '–' : number.format(row.result[key])}</td>)}

@@ -489,10 +489,10 @@ export const guideTopics: GuideTopic[] = [
         steps: [
           'Choose **7, 30 or 90 days** at the top, then press **Apply date range**.',
           'Read the totals, then the table: one row per post, newest first. Press a post’s text to open it on the network.',
-          'Press **Refresh results** to check the newest posts now. You can do this once every 5 minutes.',
+          'Press **Refresh results** to check posts from the last 90 days now, 20 at a time. You can check the same post again after 5 minutes.',
         ],
         points: [
-          'Results update by themselves: every hour for the first two days, then twice a day until the post is 30 days old. After that the last numbers stay.',
+          'Results update by themselves: every hour for the first two days, then twice a day until the post is 30 days old. After that the last numbers stay until you press **Refresh results**.',
           'A dash (–) means the network didn’t give that number, for example when an Instagram account hides its likes.',
           'Only posts published from Superstar are listed, not posts you made on the network itself.',
         ],

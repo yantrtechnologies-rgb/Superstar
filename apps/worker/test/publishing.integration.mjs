@@ -1002,6 +1002,7 @@ test('post results are read from Facebook and Instagram, and a failed check keep
     const fields = url.searchParams.get('fields');
     if (id === '11_22') {
       assert.match(fields, /^reactions\.summary.*,shares$/);
+      assert.match(fields, /comments\.filter\(stream\)/, 'replies count as comments, as on Facebook');
       return Response.json({ id, reactions: { data: [], summary: { total_count: 12 } }, comments: { data: [], summary: { total_count: 0 } } });
     }
     if (id === '33') {
@@ -1035,6 +1036,11 @@ test('post results are read from Facebook and Instagram, and a failed check keep
     assert.deepEqual(await results(), {
       'Post 11_22': [12, 0, 0, null, null], 'Post 33': [4, 1, null, null, null], 'Post 55': [null, 3, null, null, null], 'Post 11_99': null,
     });
+    // The worker leaves older posts alone; the button still checks them, as the page lists up to 90 days.
+    calls.length = 0;
+    await publish(page, '11_98', 95);
+    assert.equal(await refreshPostResults(owner.id, workspace.slug), 1);
+    assert.deepEqual(calls, ['11_99']);
     // Just checked: neither the worker nor the button asks again.
     calls.length = 0;
     await collectDuePostResults();
