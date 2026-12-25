@@ -44,7 +44,7 @@ GitHub's cloud Macs build, sign and upload the iOS app; you never need a Mac.
    (register it first under Certificates, Identifiers & Profiles → Identifiers, with **Push Notifications** and
    **Associated Domains** ticked), SKU `superstar-ios`.
 3. App Store Connect → Users and Access → Integrations → App Store Connect API → **Generate API Key** with the
-   **App Manager** role. Download the `.p8` file (only once) and note the Key ID and Issuer ID.
+   **Admin** role (Apple's cloud signing needs it). Download the `.p8` file (only once) and note the Key ID and Issuer ID.
 4. Add GitHub repository secrets: `APPLE_TEAM_ID` (Membership page), `ASC_KEY_ID`, `ASC_ISSUER_ID`,
    `ASC_KEY_P8_BASE64` (the .p8 file base64-encoded; in PowerShell:
    `[Convert]::ToBase64String([IO.File]::ReadAllBytes("AuthKey_XXXX.p8")) | Set-Clipboard`).
