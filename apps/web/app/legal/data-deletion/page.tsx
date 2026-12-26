@@ -4,7 +4,7 @@ import { PublicFooter } from '../../public-footer';
 
 export const metadata = {
   title: 'Data Deletion',
-  description: 'How to disconnect social channels and request deletion of Superstar account data.',
+  description: 'How to disconnect social channels and delete your Superstar account and data.',
 };
 
 export default function DataDeletion() {
@@ -19,7 +19,16 @@ export default function DataDeletion() {
         <h1>Data deletion instructions</h1>
         <p>You can remove a connected social account from Superstar at any time. Open <strong>Channels</strong> in your workspace, find the connection, and choose <strong>Disconnect</strong>. You can also revoke Superstar directly from the connected provider&apos;s apps and integrations settings.</p>
 
-        <h2>Request complete account deletion</h2>
+        <h2>Delete your account yourself</h2>
+        <ol>
+          <li>Sign in on the website or in the Superstar app and open <Link href="/app#delete-account">your list of workspaces</Link>.</li>
+          <li>Scroll to <strong>Delete account</strong> at the bottom. It lists the workspaces that will be deleted with your account.</li>
+          <li>Type your email address and choose <strong>Delete my account</strong>. It happens straight away and cannot be undone.</li>
+        </ol>
+        <p>If a workspace has a paid plan that still renews, cancel the plan first.</p>
+
+        <h2>Ask us to do it</h2>
+        <p>If you cannot sign in, we can delete the account for you:</p>
         <ol>
           <li>Email <a href="mailto:xolnettechnologies@gmail.com?subject=Superstar%20data%20deletion%20request">xolnettechnologies@gmail.com</a> from the email address used for your Superstar account.</li>
           <li>Use the subject “Superstar data deletion request” and identify the workspace to remove.</li>

@@ -29,9 +29,9 @@ export const viewport: Viewport = { themeColor: '#0a0910', colorScheme: 'dark' }
 
 /**
  * Marks the page when it runs inside the Android/iOS app, before anything is drawn, so purchase buttons never flash
- * there (see .web-purchase in globals.css). Capacitor adds window.Capacitor before the page's own scripts run.
+ * there (see .web-purchase in globals.css). The value is the platform: "ios" or "android". Capacitor adds window.Capacitor before the page's own scripts run.
  */
-const nativeAppMark = "try{if(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform())document.documentElement.setAttribute('data-native-app','')}catch(e){}";
+const nativeAppMark = "try{if(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform())document.documentElement.setAttribute('data-native-app',window.Capacitor.getPlatform?window.Capacitor.getPlatform():'')}catch(e){}";
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (

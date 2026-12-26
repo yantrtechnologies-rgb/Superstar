@@ -900,6 +900,66 @@ test('an owner can delete a workspace after typing its name', async ({ page }) =
   expect(gone?.status()).toBe(404);
 });
 
+test('a person can delete their account with the workspaces only they own, and leaves the others', async ({ page }) => {
+  const { prisma } = await import('../../packages/data/dist/index.js');
+  const email = `leaver-${randomUUID()}@example.invalid`;
+  const other = await prisma.user.create({ data: { email: `stays-${randomUUID()}@example.invalid`, emailVerified: new Date() } });
+  const shared = await prisma.workspace.create({ data: { name: 'Shared Studio', slug: 'shared-' + randomUUID(), timeZone: 'UTC', memberships: { create: { userId: other.id, role: 'OWNER' } } } });
+  try {
+    await signIn(page, email);
+    const path = await createWorkspace(page, 'Only Mine Studio');
+    const user = await prisma.user.findUniqueOrThrow({ where: { email } });
+    await prisma.membership.create({ data: { userId: user.id, workspaceId: shared.id, role: 'EDITOR' } });
+    await page.goto('/app');
+    const zone = page.locator('#delete-account');
+    await expect(zone.getByRole('listitem')).toHaveText(['Only Mine Studio']);
+    await zone.getByLabel('Type your email address to confirm').fill('someone-else@example.invalid');
+    await zone.getByRole('button', { name: 'Delete my account' }).click();
+    await expect(zone.getByRole('alert')).toContainText('Nothing was deleted');
+
+    // A plan that still renews blocks the whole deletion.
+    const mine = await prisma.workspace.findUniqueOrThrow({ where: { slug: path.split('/').pop()! } });
+    await prisma.billingAccount.create({ data: { workspaceId: mine.id, status: 'active', stripeCustomerId: 'cus_' + randomUUID() } });
+    await zone.getByLabel('Type your email address to confirm').fill(email);
+    await zone.getByRole('button', { name: 'Delete my account' }).click();
+    await expect(zone.getByRole('alert')).toContainText('still has a paid plan');
+    expect(await prisma.user.count({ where: { email } })).toBe(1);
+    await prisma.billingAccount.delete({ where: { workspaceId: mine.id } });
+
+    await zone.getByLabel('Type your email address to confirm').fill(email.toUpperCase());
+    await zone.getByRole('button', { name: 'Delete my account' }).click();
+    await expect(page.getByText('Your account was deleted.')).toBeVisible();
+    expect(await prisma.user.count({ where: { email } })).toBe(0);
+    expect(await prisma.workspace.count({ where: { id: mine.id } })).toBe(0);
+    expect(await prisma.membership.findMany({ where: { workspaceId: shared.id }, select: { userId: true } })).toEqual([{ userId: other.id }]);
+    await page.goto('/app');
+    await expect(page).toHaveURL(/\/login/);
+  } finally {
+    await prisma.workspace.deleteMany({ where: { id: shared.id } });
+    await prisma.user.deleteMany({ where: { OR: [{ id: other.id }, { email }] } });
+  }
+});
+
+test('the iPhone app offers no Google sign-in, while Android and the website do', async ({ browser }) => {
+  for (const platform of ['ios', 'android', null]) {
+    const context = await browser.newContext();
+    if (platform) {
+      await context.addInitScript((name) => {
+        Object.assign(window, { Capacitor: { isNativePlatform: () => true, getPlatform: () => name, Plugins: {} } });
+      }, platform);
+    }
+    const page = await context.newPage();
+    for (const [path, label] of [['/login', 'Sign in with Google'], ['/signup', 'Sign up with Google']] as const) {
+      await page.goto(path);
+      const google = page.getByRole('button', { name: label });
+      await expect(google).toHaveCount(platform === 'ios' ? 0 : 1);
+    }
+    await page.goto('/login');
+    await expect(page.getByText('Joined with Google?')).toBeVisible({ visible: platform === 'ios' });
+    await context.close();
+  }
+});
+
 test('sign-in emails to one address are rate limited without revealing it', async ({ page }) => {
   const email = `flood-${randomUUID()}@example.invalid`;
   for (let attempt = 0; attempt < 7; attempt += 1) {

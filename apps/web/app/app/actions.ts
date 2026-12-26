@@ -4,7 +4,7 @@ import {
   acceptInvitation, createWorkspace, inviteMember, ownerInvitationRoles, PasswordLoginError, passwordSchema, setUserPassword,
   WorkspaceAccessError,
   PlanLimitError,
-  deleteWorkspace, WorkspaceDeletionError, updateWorkspaceTimeZone, unregisterPushDevice, prisma, setWhatsappNumber, WhatsappNumberError,
+  AccountDeletionError, deleteAccount, deleteWorkspace, WorkspaceDeletionError, updateWorkspaceTimeZone, unregisterPushDevice, prisma, setWhatsappNumber, WhatsappNumberError,
 } from '@cadencedesk/data';
 import { revalidatePath } from 'next/cache';
 import { cookies } from 'next/headers';
@@ -12,7 +12,7 @@ import { redirect } from 'next/navigation';
 import { z } from 'zod';
 import { auth, signOut } from '../../auth';
 import { chosenPlanCookie, readChosenPlan } from '../../lib/chosen-plan';
-import { emailConfig } from '../../lib/auth-config';
+import { emailConfig, sessionCookie } from '../../lib/auth-config';
 import { deliverEmail } from '../../lib/mail';
 import { requireUser } from '../../lib/require-user';
 
@@ -115,6 +115,32 @@ export async function deleteWorkspaceAction(form: FormData) {
     throw error;
   }
   redirect('/app?status=workspace-deleted');
+}
+
+export async function deleteAccountAction(form: FormData) {
+  const user = await requireUser();
+  let email: string;
+  try {
+    email = await deleteAccount(user.id, String(form.get('confirmEmail') ?? '').slice(0, 254));
+  } catch (error) {
+    if (error instanceof AccountDeletionError) redirect(`/app?status=delete-${error.reason}#delete-account`);
+    throw error;
+  }
+  const config = emailConfig();
+  if (config) {
+    // The account is already gone, so a failed email must not look like a failed deletion.
+    await deliverEmail(
+      email, 'Your Superstar account was deleted', 'Your account was deleted',
+      'Your Superstar account and the workspaces only you owned were permanently deleted. If you did not do this, contact us straight away.',
+      new URL('/contact', config.url).href, 'Contact us',
+    ).catch((error: unknown) => console.error(JSON.stringify({ event: 'account.deleted_email_failed', name: (error as Error)?.name })));
+  }
+  const cookie = sessionCookie();
+  const store = await cookies();
+  // A __Secure- cookie can only be cleared with the Secure flag.
+  store.set(cookie.name, '', { httpOnly: true, sameSite: 'lax', path: '/', secure: cookie.secure, maxAge: 0 });
+  store.delete('superstar_push');
+  redirect('/login?status=account-deleted');
 }
 
 export async function acceptInvitationAction(form: FormData) {

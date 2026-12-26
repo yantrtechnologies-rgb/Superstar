@@ -1,10 +1,13 @@
 import { googleSignInAction } from './actions';
 import { SubmitButton } from './submit-button';
 
-/** "Sign in with Google": Google shows its account chooser, so each person picks their own Google account. */
+/**
+ * "Sign in with Google": Google shows its account chooser, so each person picks their own Google account.
+ * Hidden in the iPhone app: Apple's guideline 4.8 allows it there only beside a private option like Sign in with Apple.
+ */
 export function GoogleButton({ intent, label }: { intent?: string; label: string }) {
   return (
-    <form action={googleSignInAction} className="identity-form google-sign-in">
+    <form action={googleSignInAction} className="identity-form google-sign-in not-on-iphone">
       {intent === 'channels' && <input type="hidden" name="intent" value="channels" />}
       <SubmitButton className="google-button" pending="Opening Google…">
         <svg aria-hidden="true" width="18" height="18" viewBox="0 0 48 48">

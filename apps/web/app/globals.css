@@ -108,6 +108,8 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 .workspace-shell button.danger:hover { background: #a82a41; }
 .danger-zone { margin-top: 40px; padding: 20px; border: 1px solid #c2334d80; border-radius: 12px; }
 .danger-zone h2 { margin-top: 0; color: #ff8fa3; }
+#delete-account > * + * { margin-top: .85rem; }
+#delete-account ul { padding-left: 1.2rem; list-style: disc; }
 .btn-pill { border-radius: 999px; padding: .7rem 1.25rem; }
 .btn-light { background: #fff; color: #0a0910; border-color: #fff; box-shadow: none; }
 .btn-light:hover { background: #ece8ff; }
@@ -908,6 +910,9 @@ button[aria-busy='true'] { cursor: progress; opacity: .85; }
 .app-only { display: none; }
 html[data-native-app] .app-only { display: block; }
 html[data-native-app] .web-purchase { display: none !important; }
+.iphone-only { display: none; }
+html[data-native-app='ios'] .iphone-only { display: block; }
+html[data-native-app='ios'] .not-on-iphone { display: none !important; }
 
 /* Prices in both currencies are on the pricing page; html[data-currency] (set in layout.tsx) shows one of them. */
 .in-usd { display: none; }

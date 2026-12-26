@@ -44,7 +44,8 @@ export const guideTopics: GuideTopic[] = [
         points: [
           '**Forgot your password?** Use the one-time link to get in, then set a new password under **Your workspaces**.',
           'After too many wrong passwords, password sign-in pauses for 15 minutes. The one-time link still works.',
-          'In the phone app, Google sign-in opens your phone’s browser and then brings you back to the app.',
+          'In the Android app, Google sign-in opens your phone’s browser and then brings you back to the app.',
+          'The iPhone app has no Google button. If you joined with Google, ask for an email sign-in link with the same address.',
         ],
       },
       {
@@ -661,6 +662,20 @@ export const guideTopics: GuideTopic[] = [
       {
         id: 'delete', title: 'Delete a workspace', where: 'Team settings → Delete workspace', image: 'delete-workspace', alt: 'The Delete workspace section',
         points: ['Only an owner can do this. Type the workspace’s exact name to confirm.', 'Everything in it is deleted for everyone, for good. If you have a paid plan, cancel it first.'],
+      },
+      {
+        id: 'delete-account', title: 'Delete your account', where: 'Your workspaces → Delete account',
+        intro: 'You can delete your Superstar account yourself, on the website or in the app.',
+        steps: [
+          'Open your list of workspaces and scroll down to **Delete account**.',
+          'Check the workspaces listed there. They belong only to you, so they are deleted too.',
+          'Type your **email address** and press **Delete my account**.',
+        ],
+        points: [
+          'It happens straight away and can’t be undone.',
+          'You leave workspaces that someone else owns. Those stay as they are.',
+          'If one of your workspaces has a paid plan, cancel it first.',
+        ],
       },
     ],
   },

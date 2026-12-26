@@ -55,6 +55,13 @@ GitHub's cloud Macs build, sign and upload the iOS app; you never need a Mac.
 7. Add the Team ID to `/superstar/mobile-env` as `APPLE_TEAM_ID=XXXXXXXXXX` (second line) and redeploy, so sign-ins
    return to the app. Check https://superstar.xolnet.in/.well-known/apple-app-site-association.
 
+### App Review rules already handled
+
+- **Guideline 4.8 (sign-in):** the iPhone app hides "Sign in with Google" (`.not-on-iphone`), so Sign in with Apple is not
+  needed. People who joined with Google use the emailed sign-in link. Do not show Google there again without adding Apple.
+- **Guideline 5.1.1(v) (account deletion):** "Delete account" at the bottom of the workspace list (`/app#delete-account`).
+- **Guideline 3.1.1 (payments):** nothing is sold in the app (`.web-purchase` is hidden).
+
 ## Push notifications
 
 The app registers for push after sign-in and the server sends, through Firebase Cloud Messaging:

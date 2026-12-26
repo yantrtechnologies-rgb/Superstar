@@ -66,9 +66,7 @@ export async function deleteWorkspace(userId: string, slug: string, typedName: s
       role: true,
       workspace: {
         select: {
-          id: true, name: true,
-          razorpaySubscription: { select: { status: true, cancelAtCycleEnd: true } },
-          billingAccount: { select: { status: true, cancelAtPeriodEnd: true } },
+          id: true, name: true, ...billingState,
         },
       },
     },
@@ -76,17 +74,69 @@ export async function deleteWorkspace(userId: string, slug: string, typedName: s
   if (!membership || membership.role !== 'OWNER') throw new WorkspaceDeletionError('not-owner');
   const { workspace } = membership;
   if (typedName.trim() !== workspace.name.trim()) throw new WorkspaceDeletionError('name-mismatch');
-  const rzp = workspace.razorpaySubscription;
-  const stripe = workspace.billingAccount;
-  if ((rzp && ['active', 'authenticated', 'pending'].includes(rzp.status) && !rzp.cancelAtCycleEnd)
-    || (stripe?.status && ['active', 'trialing', 'past_due'].includes(stripe.status) && !stripe.cancelAtPeriodEnd)) {
-    throw new WorkspaceDeletionError('subscription-active');
-  }
+  if (stillRenews(workspace)) throw new WorkspaceDeletionError('subscription-active');
   // Every table that belongs to a workspace cascades from it, so one delete removes it all.
   await prisma.workspace.delete({ where: { id: workspace.id } });
   console.info(JSON.stringify({ event: 'workspace.deleted', workspaceId: workspace.id, actorId: userId }));
   await deleteWorkspaceFiles(workspace.id);
   return workspace.name;
+}
+
+const billingState = {
+  razorpaySubscription: { select: { status: true, cancelAtCycleEnd: true } },
+  billingAccount: { select: { status: true, cancelAtPeriodEnd: true } },
+} as const;
+
+/** Whether a paid plan would keep charging after its workspace is gone. */
+function stillRenews({ razorpaySubscription: rzp, billingAccount: stripe }: {
+  razorpaySubscription: { status: string; cancelAtCycleEnd: boolean } | null;
+  billingAccount: { status: string | null; cancelAtPeriodEnd: boolean } | null;
+}) {
+  return Boolean((rzp && ['active', 'authenticated', 'pending'].includes(rzp.status) && !rzp.cancelAtCycleEnd)
+    || (stripe?.status && ['active', 'trialing', 'past_due'].includes(stripe.status) && !stripe.cancelAtPeriodEnd));
+}
+
+/** Workspaces nobody else owns: they are deleted together with this person's account. */
+export function workspacesOnlyOwnedBy(userId: string) {
+  return prisma.workspace.findMany({
+    where: {
+      memberships: { some: { userId, role: 'OWNER' }, none: { userId: { not: userId }, role: 'OWNER' } },
+    },
+    select: { id: true, name: true, _count: { select: { memberships: true } }, ...billingState },
+    orderBy: [{ name: 'asc' }, { id: 'asc' }],
+  });
+}
+
+/** Why an account could not be deleted: the typed email did not match, or a workspace's paid plan still renews. */
+export class AccountDeletionError extends Error {
+  constructor(readonly reason: 'email-mismatch' | 'subscription-active') {
+    super(reason);
+  }
+}
+
+/**
+ * Permanently deletes a person's account after they type its email address, with every workspace only they own.
+ * They leave workspaces that belong to someone else, which stay as they are. Apple and Google require this in the app.
+ */
+export async function deleteAccount(userId: string, typedEmail: string) {
+  const user = await prisma.user.findUnique({ where: { id: userId }, select: { email: true } });
+  if (!user || typedEmail.trim().toLowerCase() !== user.email.toLowerCase()) throw new AccountDeletionError('email-mismatch');
+  const owned = await workspacesOnlyOwnedBy(userId);
+  // Checked for all of them first, so nothing is deleted unless everything can be.
+  if (owned.some(stillRenews)) throw new AccountDeletionError('subscription-active');
+  const ids = owned.map(({ id }) => id);
+  await prisma.$transaction([
+    prisma.workspace.deleteMany({ where: { id: { in: ids } } }),
+    // These name the person without a database link, so they would otherwise stay behind.
+    prisma.invitation.deleteMany({ where: { email: user.email } }),
+    prisma.verificationToken.deleteMany({ where: { identifier: user.email } }),
+    prisma.creditPurchase.updateMany({ where: { userId }, data: { userId: null } }),
+    // Sessions, sign-in identities, memberships, API keys and phones cascade from the user.
+    prisma.user.delete({ where: { id: userId } }),
+  ]);
+  console.info(JSON.stringify({ event: 'account.deleted', userId, workspaceIds: ids }));
+  for (const id of ids) await deleteWorkspaceFiles(id);
+  return user.email;
 }
 
 export function listInvitations(email: string) {

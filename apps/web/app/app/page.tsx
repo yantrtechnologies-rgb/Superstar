@@ -1,8 +1,8 @@
-import { listInvitations, listMemberships, planCatalog, prisma, whatsappConfigured } from '@cadencedesk/data';
+import { listInvitations, listMemberships, planCatalog, prisma, whatsappConfigured, workspacesOnlyOwnedBy } from '@cadencedesk/data';
 import Link from 'next/link';
 import { readChosenPlan } from '../../lib/chosen-plan';
 import { requireUser } from '../../lib/require-user';
-import { acceptInvitationAction, createWorkspaceAction, logoutAction, setPasswordAction, whatsappNumberAction } from './actions';
+import { acceptInvitationAction, createWorkspaceAction, deleteAccountAction, logoutAction, setPasswordAction, whatsappNumberAction } from './actions';
 import { SubmitButton } from '../login/submit-button';
 import { AppLockSetting } from './app-lock-setting';
 
@@ -25,14 +25,20 @@ const messages: Record<string, string> = {
   'whatsapp-consent': 'Tick the box to agree to get reminders on WhatsApp.',
 };
 
+const deleteMessages: Record<string, string> = {
+  'delete-email-mismatch': 'That did not match your email address. Nothing was deleted.',
+  'delete-subscription-active': 'A workspace below still has a paid plan that renews. Cancel it on that workspace’s billing page on the website first. Nothing was deleted.',
+};
+
 export default async function WorkspaceDirectory({ searchParams }: { searchParams: Promise<{ status?: string; intent?: string }> }) {
   const { status, intent } = await searchParams;
   const connecting = intent === 'channels';
   const user = await requireUser(connecting ? '/login?intent=channels' : '/login');
-  const [memberships, invitations, account] = await Promise.all([
+  const [memberships, invitations, account, owned] = await Promise.all([
     listMemberships(user.id),
     listInvitations(user.email),
     prisma.user.findUnique({ where: { id: user.id }, select: { passwordHash: true, whatsappNumber: true, whatsappOptInAt: true } }),
+    workspacesOnlyOwnedBy(user.id),
   ]);
   const passwordSet = Boolean(account?.passwordHash);
   const whatsapp = account?.whatsappOptInAt ? account.whatsappNumber : null;
@@ -135,6 +141,30 @@ export default async function WorkspaceDirectory({ searchParams }: { searchParam
       </section>
       <p><Link href="/guide">User guide</Link></p>
       <form action={logoutAction}><button type="submit">Sign out</button></form>
+      <section id="delete-account" className="danger-zone">
+        <h2>Delete account</h2>
+        {status && Object.hasOwn(deleteMessages, status) && <p role="alert">{deleteMessages[status]}</p>}
+        <p>This permanently deletes your Superstar account and personal details. It cannot be undone.</p>
+        {owned.length > 0 && (
+          <>
+            <p>These workspaces belong only to you, so they are deleted too, with their posts, channels and media:</p>
+            <ul>
+              {owned.map(({ id, name, _count }) => (
+                <li key={id}>
+                  <strong>{name}</strong>
+                  {_count.memberships > 1 && ` (also used by ${_count.memberships - 1} other ${_count.memberships === 2 ? 'person' : 'people'}, who will lose it)`}
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+        <p>You also leave any workspace someone else owns. Posts already published on your social accounts stay there.</p>
+        <form action={deleteAccountAction} className="identity-form">
+          <label htmlFor="confirm-email">Type your email address to confirm</label>
+          <input id="confirm-email" name="confirmEmail" type="email" maxLength={254} autoComplete="off" autoCapitalize="none" required placeholder={user.email} />
+          <SubmitButton className="btn-danger" pending="Deleting…">Delete my account</SubmitButton>
+        </form>
+      </section>
     </main>
   );
 }

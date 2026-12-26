@@ -15,8 +15,8 @@ const errors: Record<string, string> = {
   unverified: 'Confirm your email address first. Sign in with your password to get a new confirmation link, or use an email sign-in link below.',
 };
 
-export default async function Login({ searchParams }: { searchParams: Promise<{ intent?: string; error?: string }> }) {
-  const { intent, error } = await searchParams;
+export default async function Login({ searchParams }: { searchParams: Promise<{ intent?: string; error?: string; status?: string }> }) {
+  const { intent, error, status } = await searchParams;
   const passwords = passwordSignInConfigured();
   const links = signInConfigured();
   const database = await databaseState();
@@ -34,6 +34,7 @@ export default async function Login({ searchParams }: { searchParams: Promise<{ 
       <Link href="/" className="wordmark">Superstar</Link>
       <h1>Sign in</h1>
       {error && Object.hasOwn(errors, error) && <p role="status" className="status-error">{errors[error]}</p>}
+      {status === 'account-deleted' && <p role="status">Your account was deleted.</p>}
       {googleSignInConfig() && <GoogleButton intent={intent} label="Sign in with Google" />}
       {passwords && (
         <form action={passwordLoginAction} className="identity-form">
@@ -50,6 +51,7 @@ export default async function Login({ searchParams }: { searchParams: Promise<{ 
         <form action={loginAction} className="identity-form">
           <h2>{passwords ? 'Or get a one-time sign-in link' : 'Get a sign-in link'}</h2>
           <p>Enter your work email to receive a one-time sign-in link.</p>
+          {googleSignInConfig() && <p className="iphone-only">Joined with Google? Enter your Google email address here.</p>}
           {intent === 'channels' && <input type="hidden" name="intent" value="channels" />}
           <label htmlFor="email">Email address</label>
           <input id="email" type="email" name="email" autoComplete="email" maxLength={254} required />
