@@ -705,7 +705,7 @@ button[aria-busy='true'] { cursor: progress; opacity: .85; }
 
 /* ---------- Composer ---------- */
 .composer { display: grid; grid-template-columns: minmax(0, 1fr) 24rem; gap: 1.25rem; align-items: start; }
-.composer-main { display: grid; gap: 1rem; min-width: 0; }
+.composer-main { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; min-width: 0; }
 .composer-card { margin: 0 !important; padding: 1.1rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
 .composer-card h2 { margin: 0 !important; font-size: 1rem; }
 .composer-card-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .6rem; margin-bottom: .8rem; }
