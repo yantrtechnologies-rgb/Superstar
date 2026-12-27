@@ -55,6 +55,12 @@ GitHub's cloud Macs build, sign and upload the iOS app; you never need a Mac.
 7. Add the Team ID to `/superstar/mobile-env` as `APPLE_TEAM_ID=XXXXXXXXXX` (second line) and redeploy, so sign-ins
    return to the app. Check https://superstar.xolnet.in/.well-known/apple-app-site-association.
 
+### Sign in with Google and the app's links
+
+Google returns to `https://superstar.xolnet.in/login/google/return`, which must be listed under **Authorized redirect
+URIs** of the OAuth client in Google Cloud. Keep that path out of the app's link rules (AndroidManifest.xml and
+`apps/web/app/api/well-known`): if the app opens it, the browser's sign-in cookies are missing and the sign-in fails.
+
 ### App Review rules already handled
 
 - **Guideline 4.8 (sign-in):** the iPhone app hides "Sign in with Google" (`.not-on-iphone`), so Sign in with Apple is not

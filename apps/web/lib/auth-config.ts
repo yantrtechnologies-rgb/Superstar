@@ -32,6 +32,11 @@ export function googleSignInConfig() {
   return { clientId, clientSecret };
 }
 
+/** Where Google returns after a sign-in. Must be listed as a redirect URI of the OAuth client in Google Cloud. */
+export function googleReturnUrl() {
+  return new URL('/login/google/return', process.env.APP_URL).href;
+}
+
 /** Password sign-in needs no email provider, only the app URL, auth secret and database. */
 export function passwordSignInConfigured() {
   const { APP_URL, AUTH_SECRET, DATABASE_URL } = process.env;

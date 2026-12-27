@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 
 type CapturedEmail = { to: string | string[]; subject: string; text: string };
@@ -957,6 +957,50 @@ test('the iPhone app offers no Google sign-in, while Android and the website do'
     await page.goto('/login');
     await expect(page.getByText('Joined with Google?')).toBeVisible({ visible: platform === 'ios' });
     await context.close();
+  }
+});
+
+test('Sign in with Google finishes in the browser, on the website and for the mobile app', async ({ browser, request }) => {
+  const { prisma } = await import('../../packages/data/dist/index.js');
+  const email = `google-${randomUUID()}@example.invalid`;
+  const verifier = randomBytes(32).toString('base64url');
+  const challenge = createHash('sha256').update(verifier).digest('base64url');
+  // The installed app opens these addresses itself, so Google must never return to one of them.
+  const manifest = await readFile('mobile/android/app/src/main/AndroidManifest.xml', 'utf8');
+  const claimed = [...manifest.matchAll(/android:pathPrefix="([^"]+)"/g)].map((match) => match[1]!);
+  expect(claimed).toContain('/api/auth/');
+  try {
+    for (const start of ['/login', `/login/app?challenge=${challenge}`]) {
+      const context = await browser.newContext();
+      const page = await context.newPage();
+      let returnedTo = '';
+      await page.route('https://accounts.google.com/**', async (route) => {
+        const back = new URL(new URL(route.request().url()).searchParams.get('redirect_uri')!);
+        returnedTo = back.pathname;
+        back.searchParams.set('code', 'signin-' + email);
+        await route.fulfill({ contentType: 'text/html', body: `<script>location.replace(${JSON.stringify(back.href)})</script>` });
+      });
+      await page.goto(start);
+      // The app's page presses its own button.
+      if (start === '/login') await page.getByRole('button', { name: 'Sign in with Google' }).click();
+      if (start === '/login') {
+        await expect(page.getByRole('heading', { name: 'Your workspaces' })).toBeVisible();
+      } else {
+        await expect(page.getByRole('heading', { name: "You're signed in" })).toBeVisible();
+        const link = await page.locator('#open').getAttribute('href');
+        const code = new URL(link!).searchParams.get('code');
+        await page.goto(`/login/app/exchange?code=${code}&verifier=${verifier}`);
+        await expect(page.getByRole('heading', { name: 'Your workspaces' })).toBeVisible();
+      }
+      expect(claimed.filter((prefix) => returnedTo.startsWith(prefix))).toEqual([]);
+      await context.close();
+    }
+    expect(await prisma.user.count({ where: { email } })).toBe(1);
+    // Without the cookies of the browser that started it, the sign-in is still refused.
+    const stolen = await request.get('/login/google/return?code=signin-' + email);
+    expect(await stolen.text()).toContain('/login/error');
+  } finally {
+    await prisma.user.deleteMany({ where: { email } });
   }
 });
 

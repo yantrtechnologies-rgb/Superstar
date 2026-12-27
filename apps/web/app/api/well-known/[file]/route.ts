@@ -5,7 +5,8 @@
  * - iOS Universal Links: /.well-known/apple-app-site-association names the app by APPLE_TEAM_ID.
  */
 const appId = 'in.xolnet.superstar';
-const paths = ['/api/connect/*', '/api/auth/*', '/login/confirm', '/app', '/app/*', '/connect/*', '/review/*'];
+// Never list the Google sign-in return (/login/google/return): it must finish in the browser that started it.
+const paths = ['/api/connect/*', '/login/confirm', '/app', '/app/*', '/connect/*', '/review/*'];
 
 function json(body: unknown) {
   return new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=3600' } });

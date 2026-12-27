@@ -1,10 +1,10 @@
 import { PrismaAdapter } from '@auth/prisma-adapter';
 import { prisma } from '@cadencedesk/data';
-import NextAuth from 'next-auth';
+import NextAuth, { customFetch } from 'next-auth';
 import type { Adapter } from 'next-auth/adapters';
 import Google from 'next-auth/providers/google';
 import Resend from 'next-auth/providers/resend';
-import { emailConfig, googleSignInConfig } from './lib/auth-config';
+import { emailConfig, googleReturnUrl, googleSignInConfig } from './lib/auth-config';
 import { deliverEmail } from './lib/mail';
 
 declare module 'next-auth' {
@@ -61,7 +61,13 @@ export const { handlers, auth, signIn, signOut } = NextAuth(() => {
         clientSecret: google.clientSecret,
         // Google only returns verified addresses, so a Google sign-in may join an existing account with the same email.
         allowDangerousEmailAccountLinking: true,
-        authorization: { params: { prompt: 'select_account', scope: 'openid email profile' } },
+        // Google returns to /login/google/return, not Auth.js's own callback address, which the mobile app claims.
+        authorization: { params: { prompt: 'select_account', scope: 'openid email profile', redirect_uri: googleReturnUrl() } },
+        // The code exchange must name the same return address, and Auth.js has no setting for it.
+        [customFetch]: (input: RequestInfo | URL, init?: RequestInit) => {
+          if (init?.body instanceof URLSearchParams && init.body.has('redirect_uri')) init.body.set('redirect_uri', googleReturnUrl());
+          return fetch(input, init);
+        },
       })] : []),
     ],
     events: {
