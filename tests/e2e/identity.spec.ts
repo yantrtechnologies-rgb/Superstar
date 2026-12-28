@@ -290,6 +290,22 @@ test('an owner changes the time zone, and approval times use it', async ({ page 
     await expect(page.getByText('Posting slots use Asia/Kolkata.')).toBeVisible();
     await expect(page.getByRole('heading', { name: '#saffron-news', exact: true })).toBeVisible();
 
+    // The posting buttons always respond: with something missing they say what, and nothing is sent.
+    await page.goto(path + '/posts/new');
+    const missing = page.getByRole('alert').filter({ hasText: 'Before this can be posted:' });
+    await expect(missing).toHaveCount(0);
+    for (const name of ['Submit for approval', 'Next free slot', 'Post now', 'Schedule']) {
+      await expect(page.getByRole('button', { name, exact: true })).toBeEnabled();
+    }
+    await page.getByRole('button', { name: 'Post now', exact: true }).click();
+    await expect(missing).toContainText('Choose at least one channel');
+    await expect(missing).toContainText('Write the post text.');
+    await composerChannel(page, '#saffron-news').click();
+    await expect(missing).toContainText('#saffron-news: empty text.');
+    await page.locator('#composer-text').fill('Ready now');
+    await expect(missing).toHaveCount(0);
+    expect(await prisma.post.count({ where: { workspaceId: workspace.id } })).toBe(0);
+
     await composePost(page, path, 'Saffron opens at ten', ['#saffron-news']);
     await page.getByRole('button', { name: 'Submit for approval' }).click();
     await expect(page).toHaveURL(/\/posts\?status=in_review$/);

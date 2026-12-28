@@ -70,6 +70,8 @@ export function Composer({ workspace, channels, groups, providers, media: initia
   const [when, setWhen] = useState(initial.scheduledAt ? toLocalInput(new Date(initial.scheduledAt)) : toLocalInput(new Date(Date.now() + 60 * 60_000)));
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  /** Set once someone tries to post, so a new, empty post doesn't open with a list of complaints. */
+  const [tried, setTried] = useState(false);
 
   const chosen = channels.filter(({ id }) => selected.includes(id));
   const visibleChannels = group ? channels.filter(({ groupId }) => groupId === group) : channels;
@@ -103,7 +105,15 @@ export function Composer({ workspace, channels, groups, providers, media: initia
     if (long && info?.splitsLongText) notes.push(`over ${limit}: posts in full if the account has X Premium, otherwise as a numbered thread`);
     return { channel, info, text, limit, over: long && !info?.splitsLongText, issues, notes };
   }), [chosen, providers, overrides, formats, content, firstType, mediaIds.length, thread.length]);
-  const blocking = checks.some(({ issues, over }) => issues.length || over);
+  /** What still stops this post from going out, in words shown next to the buttons. */
+  const problems = [
+    ...(selected.length ? [] : ['Choose at least one channel at the top of this page.']),
+    ...(chosen.length || content.trim() ? [] : ['Write the post text.']),
+    ...checks.flatMap(({ channel, text, limit, over, issues }) => [
+      ...issues.map((issue) => `${channel.name}: ${issue}.`),
+      ...(over ? [`${channel.name}: the text is too long by ${text.length - limit!} characters.`] : []),
+    ]),
+  ];
 
   /** The visibility shown on screen, which is also what gets saved. */
   function visibilityOf(channel: ComposerChannel): Visibility | null {
@@ -141,6 +151,7 @@ export function Composer({ workspace, channels, groups, providers, media: initia
   }
   function submit(intent: 'draft' | 'review' | 'schedule' | 'next' | 'now') {
     setError(null); setNotice(null);
+    if (intent !== 'draft' && problems.length) { setTried(true); return; }
     const visibility = Object.fromEntries(chosen.flatMap((channel) => {
       const value = visibilityOf(channel);
       return value ? [[channel.id, value]] : [];
@@ -383,19 +394,25 @@ export function Composer({ workspace, channels, groups, providers, media: initia
         {error && <p role="alert" className="composer-error">{error}</p>}
         {notice && <p role="status">{notice}</p>}
         <div className="composer-actions">
+          {tried && problems.length > 0 && (
+            <div role="alert" className="composer-error composer-problems">
+              <strong>Before this can be posted:</strong>
+              <ul>{problems.map((problem) => <li key={problem}>{problem}</li>)}</ul>
+            </div>
+          )}
           <button type="button" className="btn" disabled={pending} onClick={() => submit('draft')}>Save draft</button>
           <button type="button" className="btn" disabled={pending} onClick={saveAsSet}>Save as set</button>
           <span className="spacer" />
           {canApprove ? <>
             {/* Puts the post in review without approving it, e.g. to send a client review link from the posts list. */}
-            <button type="button" className="btn" disabled={pending || blocking || !selected.length} onClick={() => submit('review')}>Submit for approval</button>
-            <button type="button" className="btn" disabled={pending || blocking || !selected.length} onClick={() => submit('next')}>Next free slot</button>
-            <button type="button" className="btn" disabled={pending || blocking || !selected.length} onClick={() => submit('now')}>Post now</button>
-            <button type="button" className="btn btn-primary" disabled={pending || blocking || !selected.length} onClick={() => submit('schedule')}>
+            <button type="button" className="btn" disabled={pending} onClick={() => submit('review')}>Submit for approval</button>
+            <button type="button" className="btn" disabled={pending} onClick={() => submit('next')}>Next free slot</button>
+            <button type="button" className="btn" disabled={pending} onClick={() => submit('now')}>Post now</button>
+            <button type="button" className="btn btn-primary" disabled={pending} onClick={() => submit('schedule')}>
               {pending ? 'Saving…' : 'Schedule'}
             </button>
           </> : (
-            <button type="button" className="btn btn-primary" disabled={pending || blocking || !selected.length} onClick={() => submit('review')}>
+            <button type="button" className="btn btn-primary" disabled={pending} onClick={() => submit('review')}>
               {pending ? 'Saving…' : 'Submit for approval'}
             </button>
           )}

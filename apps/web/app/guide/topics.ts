@@ -315,7 +315,7 @@ export const guideTopics: GuideTopic[] = [
           '**Post now** publishes it straight away.',
           '**Schedule** publishes it at the date and time you chose.',
         ],
-        note: 'Editors only see **Save draft**, **Save as set** and **Submit for approval**, because someone else approves their posts. If a button is greyed out, choose a channel and fix anything shown in red.',
+        note: 'Editors only see **Save draft**, **Save as set** and **Submit for approval**, because someone else approves their posts. If a post isn’t ready, pressing a button lists what to fix first.',
       },
       {
         id: 'sets', title: 'Start from a saved set', image: 'compose-sets', alt: 'The Start from a set list',
@@ -733,8 +733,8 @@ export const guideTopics: GuideTopic[] = [
         points: ['The network used the account already signed in on your browser. Disconnect the channel, sign out of that network (or use a private window), then connect again.'],
       },
       {
-        id: 'cant-post', title: 'The Schedule and Post now buttons are greyed out',
-        points: ['Choose at least one channel and write some text.', 'Fix the red messages under the text box. For example, Instagram needs a photo, YouTube needs an MP4 video, or the text is too long.', 'If you only see **Submit for approval**, your role is Editor. Someone else approves the post.'],
+        id: 'cant-post', title: 'Schedule or Post now doesn’t send the post',
+        points: ['Read the red list that appears above the buttons. It says what is missing.', 'Choose at least one channel and write some text.', 'Fix anything it names for a channel. For example, Instagram needs a photo, YouTube needs an MP4 video, or the text is too long.', 'If you only see **Submit for approval**, your role is Editor. Someone else approves the post.'],
       },
       {
         id: 'no-slot', title: '“No free posting slot was found”',
