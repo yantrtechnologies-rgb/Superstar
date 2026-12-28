@@ -244,8 +244,8 @@ export const guideTopics: GuideTopic[] = [
       {
         id: 'customise', title: 'Write different text for each channel', image: 'compose-custom', alt: 'Custom text for one channel',
         steps: [
-          '**All channels** holds the shared text. To change it for one network, open that channel’s tab and press **Customize for…**. A dot marks a tab with its own text.',
-          'Write the version for that channel. **Back to shared text** drops it.',
+          '**All channels** holds the shared text. To change it for one network, open that channel’s tab and type there. The other channels keep the shared text. A dot marks a tab with its own text.',
+          'On YouTube, Pinterest and Reddit, the first line is the title and the rest is the description. **Back to shared text** drops a channel’s own version.',
           'The character count for each channel. Red means something must be fixed, and says what.',
           '**Insert signature** adds a [saved ending](/guide/tags-and-signatures), such as your address or hashtags.',
         ],

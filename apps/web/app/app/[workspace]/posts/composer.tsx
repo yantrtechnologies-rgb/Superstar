@@ -41,6 +41,12 @@ type SetData = { channelIds: string[]; content: string; overrides: Record<string
 export type ComposerInitial = SetData & { id?: string; revision?: number; mediaIds: string[]; scheduledAt?: string | null; formats?: Record<string, PostFormat | Visibility> };
 
 const repeatOptions = [[null, 'Does not repeat'], [1, 'Every day'], [2, 'Every 2 days'], [3, 'Every 3 days'], [7, 'Every week'], [14, 'Every 2 weeks'], [30, 'Every 30 days']] as const;
+/** Networks that show a title: it is taken from the first line of the text. */
+const titleFromFirstLine: Record<string, string> = {
+  youtube: 'The first line is the video title. Everything below it is the description.',
+  pinterest: 'The first line is the Pin title. Everything below it is the description.',
+  reddit: 'The first line is the post title. Everything below it is the text.',
+};
 const marks: Record<string, string> = { facebook: 'f', instagram: 'ig', linkedin: 'in', youtube: '▶', x: 'X', telegram: 'tg', discord: 'dc' };
 
 function toLocalInput(date: Date) {
@@ -128,8 +134,8 @@ export function Composer({ workspace, channels, groups, providers, media: initia
   function insertSignature(id: string) {
     const signature = signatures.find((item) => item.id === id);
     if (!signature) return;
-    if (tab !== 'global' && overrides[tab] !== undefined) {
-      setOverrides((all) => ({ ...all, [tab]: `${(all[tab] ?? content).trimEnd()}\n\n${signature.content}` }));
+    if (activeChannel) {
+      setOverrides((all) => ({ ...all, [activeChannel.id]: `${(all[activeChannel.id] ?? content).trimEnd()}\n\n${signature.content}` }));
     } else setContent((text) => `${text.trimEnd()}\n\n${signature.content}`);
   }
   function applySet(id: string) {
@@ -178,6 +184,7 @@ export function Composer({ workspace, channels, groups, providers, media: initia
   // A channel tab only exists while that channel is selected; otherwise fall back to the shared text.
   const activeChannel = chosen.find(({ id }) => id === tab);
   const customizing = !!activeChannel && overrides[activeChannel.id] !== undefined;
+  const ownText = chosen.filter(({ id }) => overrides[id] !== undefined);
   const editorValue = customizing ? overrides[activeChannel!.id]! : content;
   const previewChannels = tab === 'global' ? chosen : chosen.filter(({ id }) => id === tab);
 
@@ -257,12 +264,19 @@ export function Composer({ workspace, channels, groups, providers, media: initia
           {activeChannel && (
             <p className="composer-hint">
               {overrides[activeChannel.id] === undefined
-                ? <>Uses the shared text, so edits here change it for all channels. <button type="button" className="link-button" onClick={() => setOverrides((all) => ({ ...all, [activeChannel.id]: content }))}>Customize for {activeChannel.name}</button></>
-                : <>Custom text for {activeChannel.name}. <button type="button" className="link-button" onClick={() => {
+                ? <>Type here to write a caption only for {activeChannel.name}. Your other channels keep theirs.</>
+                : <>This caption is only for {activeChannel.name}. <button type="button" className="link-button" onClick={() => {
                     if (window.confirm('Discard the custom text and use the shared text again?')) {
                       setOverrides((all) => Object.fromEntries(Object.entries(all).filter(([id]) => id !== activeChannel.id)));
                     }
                   }}>Back to shared text</button></>}
+              {titleFromFirstLine[activeChannel.provider] && ` ${titleFromFirstLine[activeChannel.provider]}`}
+            </p>
+          )}
+          {!activeChannel && chosen.length > 0 && (
+            <p className="composer-hint">
+              This text goes to every selected channel. For a different caption or description on one channel, open its tab above and type there.
+              {ownText.length > 0 && ` Not used for ${ownText.map(({ name }) => name).join(', ')}, which ${ownText.length > 1 ? 'have their' : 'has its'} own text.`}
             </p>
           )}
           {activeChannel && (providers[activeChannel.provider]?.formats.length ?? 0) > 0 && (
@@ -286,7 +300,8 @@ export function Composer({ workspace, channels, groups, providers, media: initia
             id="composer-text" rows={9} value={editorValue} maxLength={10_000}
             onChange={(event) => {
               const value = event.target.value;
-              if (customizing) setOverrides((all) => ({ ...all, [activeChannel!.id]: value }));
+              // Typing in a channel's tab gives that channel its own text; the shared text stays as it was.
+              if (activeChannel) setOverrides((all) => ({ ...all, [activeChannel.id]: value }));
               else setContent(value);
             }}
             placeholder="What do you want to share?"

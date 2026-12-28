@@ -254,6 +254,27 @@ test('connect YouTube and X through their OAuth callbacks and enable destination
     await expect(composerChannel(page, /Fixture YouTube/)).toBeEnabled();
     await expect(composerChannel(page, /@fixture_x/)).toBeEnabled();
 
+    // Typing in a channel's tab changes the text for that channel only.
+    await composerChannel(page, /@fixture_x/).click();
+    await composerChannel(page, /Fixture YouTube/).click();
+    const text = page.locator('#composer-text');
+    await page.getByRole('tab', { name: /Fixture YouTube/ }).click();
+    await expect(text).toHaveValue('Connector destination verification');
+    await expect(page.getByText(/The first line is the video title/)).toBeVisible();
+    await text.fill('A title for YouTube\nA description for YouTube');
+    await page.getByRole('tab', { name: /@fixture_x/ }).click();
+    await expect(text).toHaveValue('Connector destination verification');
+    await text.fill('A caption for X');
+    await page.getByRole('tab', { name: 'All channels' }).click();
+    await expect(text).toHaveValue('Connector destination verification');
+    await page.getByRole('button', { name: 'Save draft' }).click();
+    await expect(page.getByText('Custom text for 2 channels')).toBeVisible();
+    const saved = await prisma.postRevision.findFirstOrThrow({ where: { post: { workspaceId: workspace.id } } });
+    expect(saved.content).toBe('Connector destination verification');
+    expect(Object.values(saved.overrides as Record<string, string>).sort()).toEqual(['A caption for X', 'A title for YouTube\nA description for YouTube']);
+    await prisma.post.deleteMany({ where: { workspaceId: workspace.id } });
+    await composePost(page, path, 'Connector destination verification', []);
+
     // Only YouTube asks who can watch; the choice is saved with the draft and shown to approvers.
     await composerChannel(page, /@fixture_x/).click();
     await expect(page.getByLabel(/^Who can watch on/)).toHaveCount(0);
