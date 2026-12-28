@@ -103,6 +103,7 @@ export async function checkComposer(
     const limit = hasImage || hasVideo ? provider.imageCaptionLimit : provider.textLimit;
     if (limit === null) problems.push(`${channel.name}: ${provider.name} supports text-only posts in this connector.`);
     else if (!text) problems.push(`${channel.name}: the post text is empty.`);
+    else if (channel.provider === 'youtube' && !(draft.overrides[channel.id] ?? draft.content).split('\n')[0]!.trim()) problems.push(`${channel.name}: add a video title.`);
     else if (text.length > limit && !provider.splitsLongText) problems.push(`${channel.name}: ${text.length}/${limit} characters.`);
     for (const [index, item] of draft.thread.entries()) {
       if (provider.reply && item.content.length > provider.textLimit) {

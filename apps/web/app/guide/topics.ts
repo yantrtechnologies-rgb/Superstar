@@ -139,7 +139,7 @@ export const guideTopics: GuideTopic[] = [
         steps: ['Press **Authorize or reconnect YouTube channel**, choose the Google account that owns the channel, and allow access.'],
         points: [
           'The account must already have a YouTube channel.',
-          'Each YouTube post needs one MP4 video. The first line of your text becomes the title.',
+          'Each YouTube post needs one MP4 video and a title. **Create post** has fields for the title and description.',
           'For each post you choose **Public**, **Unlisted** or **Private**. It starts on Private, so nothing goes public by accident.',
         ],
       },
@@ -245,7 +245,7 @@ export const guideTopics: GuideTopic[] = [
         id: 'customise', title: 'Write different text for each channel', image: 'compose-custom', alt: 'Custom text for one channel',
         steps: [
           '**All channels** holds the shared text. To change it for one network, open that channel’s tab and type there. The other channels keep the shared text. A dot marks a tab with its own text.',
-          'On YouTube, Pinterest and Reddit, the first line is the title and the rest is the description. **Back to shared text** drops a channel’s own version.',
+          'YouTube has its own **Video title** and **Video description** fields. They start with your shared text until you change them. On Pinterest and Reddit, the first line is the title. **Back to shared text** drops a channel’s own version.',
           'The character count for each channel. Red means something must be fixed, and says what.',
           '**Insert signature** adds a [saved ending](/guide/tags-and-signatures), such as your address or hashtags.',
         ],
@@ -275,7 +275,7 @@ export const guideTopics: GuideTopic[] = [
           rows: [
             ['Facebook Page', '63,206 characters', 'Up to 10 photos, or a video'],
             ['Instagram', '2,200 characters', 'Photo or video needed, up to 10 photos'],
-            ['YouTube', '5,000 characters', 'One MP4 video needed'],
+            ['YouTube', 'Title 100 characters, description about 4,900', 'One MP4 video needed'],
             ['LinkedIn', '3,000 characters', 'One MP4 video or up to 10 photos'],
             ['X', '280 characters, longer with Premium or as a thread', 'One MP4 video or up to 4 photos'],
             ['Slack', '4,000 characters', 'One photo or video'],

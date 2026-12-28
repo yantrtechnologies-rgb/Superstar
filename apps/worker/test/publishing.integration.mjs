@@ -561,12 +561,14 @@ test('a YouTube post uploads with the visibility chosen for it', async () => {
   });
   const originalFetch = globalThis.fetch;
   const uploads = [];
+  const snippets = [];
   globalThis.fetch = async (input, init) => {
     const url = new URL(input);
     if (url.href === 'https://oauth2.googleapis.com/token') return Response.json({ access_token: 'fixture-access', refresh_token: 'fixture-refresh', expires_in: 3600 });
     if (url.pathname === '/youtube/v3/channels') return Response.json({ items: [{ id: 'UCfixture', snippet: { title: 'Fixture channel' } }] });
     if (url.pathname === '/upload/youtube/v3/videos' && init.method === 'POST') {
       uploads.push(JSON.parse(init.body).status.privacyStatus);
+      snippets.push(JSON.parse(init.body).snippet);
       return new Response(null, { headers: { location: 'https://www.googleapis.com/upload/session' } });
     }
     if (url.pathname === '/upload/session') return Response.json({ id: 'fixture-video' });
@@ -582,6 +584,18 @@ test('a YouTube post uploads with the visibility chosen for it', async () => {
       assert.equal(result.kind, 'published');
     }
     assert.deepEqual(uploads, ['public', 'unlisted', 'private', 'private', 'private']);
+
+    const send = (text) => providers.youtube.publish(workspace.slug, channel, 'nonce', text, video, [video], {});
+    await send('My title\nLine one\nLine two');
+    assert.deepEqual(snippets.at(-1), { title: 'My title', description: 'Line one\nLine two' });
+    // A first line too long for a title is shortened, and nothing is lost: the description keeps it whole.
+    const long = 'word '.repeat(30).trim();
+    await send(long + '\nMore');
+    assert.ok(snippets.at(-1).title.length <= 100 && snippets.at(-1).title.endsWith('…'));
+    assert.equal(snippets.at(-1).description, long + '\nMore');
+    await assert.rejects(saveComposerPost(owner.id, workspace.slug, {
+      content: 'Shared', overrides: { [channel.id]: '\nOnly a description' }, channelIds: [channel.id], intent: 'review',
+    }), (error) => error instanceof ProviderConfigurationError && /add a video title/.test(error.message));
 
     const draft = { content: 'Launch video', channelIds: [channel.id], intent: 'draft' };
     const saved = await saveComposerPost(owner.id, workspace.slug, { ...draft, formats: { [channel.id]: 'unlisted' } });

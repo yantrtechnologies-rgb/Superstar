@@ -43,10 +43,15 @@ export type ComposerInitial = SetData & { id?: string; revision?: number; mediaI
 const repeatOptions = [[null, 'Does not repeat'], [1, 'Every day'], [2, 'Every 2 days'], [3, 'Every 3 days'], [7, 'Every week'], [14, 'Every 2 weeks'], [30, 'Every 30 days']] as const;
 /** Networks that show a title: it is taken from the first line of the text. */
 const titleFromFirstLine: Record<string, string> = {
-  youtube: 'The first line is the video title. Everything below it is the description.',
   pinterest: 'The first line is the Pin title. Everything below it is the description.',
   reddit: 'The first line is the post title. Everything below it is the text.',
 };
+/** YouTube's title and description are saved as one text: the title on the first line (see youtubeText in packages/data). */
+function youtubeParts(text: string) {
+  const [first = '', ...rest] = text.split('\n');
+  if (first.trim().length > 100) return { title: `${first.trim().slice(0, 99).trimEnd()}…`, description: text.trim() };
+  return { title: first, description: rest.join('\n') };
+}
 const marks: Record<string, string> = { facebook: 'f', instagram: 'ig', linkedin: 'in', youtube: '▶', x: 'X', telegram: 'tg', discord: 'dc' };
 
 function toLocalInput(date: Date) {
@@ -101,6 +106,7 @@ export function Composer({ workspace, channels, groups, providers, media: initia
       if (hasVideo && !info.acceptsVideo) issues.push('no video support');
       if (limit === null) issues.push('text-only in this connector');
       if (!text) issues.push('empty text');
+      else if (channel.provider === 'youtube' && !(overrides[channel.id] ?? content).split('\n')[0]!.trim()) issues.push('add a video title');
     }
     const notes: string[] = [];
     if (hasVideo && mediaIds.length > 1 && ['x', 'linkedin'].includes(channel.provider)) notes.push('publishes only the video');
@@ -187,6 +193,14 @@ export function Composer({ workspace, channels, groups, providers, media: initia
   const customizing = !!activeChannel && overrides[activeChannel.id] !== undefined;
   const ownText = chosen.filter(({ id }) => overrides[id] !== undefined);
   const editorValue = customizing ? overrides[activeChannel!.id]! : content;
+  /** YouTube's own fields: shown for every selected YouTube channel, on the shared tab and on the channel's tab. */
+  const titled = chosen.filter(({ id, provider }) => provider === 'youtube' && (!activeChannel || activeChannel.id === id));
+  function setYouTube(id: string, change: Partial<{ title: string; description: string }>) {
+    setOverrides((all) => {
+      const next = { ...youtubeParts(all[id] ?? content), ...change };
+      return { ...all, [id]: next.description ? `${next.title}\n${next.description}` : next.title };
+    });
+  }
   const previewChannels = tab === 'global' ? chosen : chosen.filter(({ id }) => id === tab);
 
   return (
@@ -296,8 +310,8 @@ export function Composer({ workspace, channels, groups, providers, media: initia
           {!activeChannel && chosen.some(({ provider }) => (providers[provider]?.formats.length ?? 0) > 0) && (
             <p className="composer-hint">To post as a Reel or Story, open that channel&apos;s tab above.</p>
           )}
-          <label className="sr-only" htmlFor="composer-text">Post text</label>
-          <textarea
+          {activeChannel?.provider !== 'youtube' && <label className="sr-only" htmlFor="composer-text">Post text</label>}
+          {activeChannel?.provider !== 'youtube' && <textarea
             id="composer-text" rows={9} value={editorValue} maxLength={10_000}
             onChange={(event) => {
               const value = event.target.value;
@@ -306,7 +320,21 @@ export function Composer({ workspace, channels, groups, providers, media: initia
               else setContent(value);
             }}
             placeholder="What do you want to share?"
-          />
+          />}
+          {titled.map((channel) => {
+            const { title, description } = youtubeParts(overrides[channel.id] ?? content);
+            return (
+              <fieldset key={channel.id} className="composer-youtube">
+                <legend>YouTube: {channel.name}</legend>
+                <label className="field-label" htmlFor={`title-${channel.id}`}>Video title <span className="muted-line">{title.length}/100</span></label>
+                <input id={`title-${channel.id}`} type="text" value={title} maxLength={100} placeholder="Name your video"
+                  onChange={(event) => setYouTube(channel.id, { title: event.target.value })} />
+                <label className="field-label" htmlFor={`description-${channel.id}`}>Video description</label>
+                <textarea id={`description-${channel.id}`} rows={6} value={description} maxLength={4899} placeholder="Tell viewers about your video"
+                  onChange={(event) => setYouTube(channel.id, { description: event.target.value })} />
+              </fieldset>
+            );
+          })}
           <ul className="counter-list" aria-label="Character counts">
             {checks.map(({ channel, text, limit, over, issues, notes }) => (
               <li key={channel.id} className={over || issues.length ? 'bad' : ''}>
@@ -448,7 +476,10 @@ export function Composer({ workspace, channels, groups, providers, media: initia
                 <span className="channel-avatar" data-provider={channel.provider} aria-hidden="true">{channel.name.slice(0, 1)}</span>
                 <div><strong>{channel.name}</strong><span>{info?.name ?? channel.provider} · now{visibilityOf(channel) ? ` · ${visibilityOf(channel)}` : ''}</span></div>
               </header>
-              <p className="post-content">{text || <span className="muted-line">Nothing written yet.</span>}</p>
+              {channel.provider === 'youtube' && text.trim() ? <>
+                <strong>{youtubeParts(text).title || 'No title yet'}</strong>
+                <p className="post-content">{youtubeParts(text).description}</p>
+              </> : <p className="post-content">{text || <span className="muted-line">Nothing written yet.</span>}</p>}
               {shown.length > 0 && (
                 <div className={`preview-media n${Math.min(shown.length, 4)}`}>
                   {shown.slice(0, 4).map((id) => {

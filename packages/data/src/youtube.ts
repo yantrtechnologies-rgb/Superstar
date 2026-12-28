@@ -155,6 +155,17 @@ export async function disconnectYouTube(userId: string, slug: string, channelId:
 /** Visibility for posts saved without a choice. */
 const defaultVisibility = () => z.enum(videoVisibilities).catch('private').parse(process.env.YOUTUBE_DEFAULT_PRIVACY_STATUS);
 
+/**
+ * A YouTube text is saved as the title on the first line and the description below it. A first line too long for a
+ * title is shortened, and the description then keeps the whole text. The composer shows the same split in its fields.
+ */
+export function youtubeText(text: string) {
+  const [first = '', ...rest] = text.split('\n');
+  const title = first.trim();
+  if (title.length > 100) return { title: `${title.slice(0, 99).trimEnd()}…`, description: text.trim().slice(0, 5000) };
+  return { title, description: rest.join('\n').slice(0, 5000) };
+}
+
 export const youtube: OAuthProviderAdapter = {
   kind: 'oauth', name: 'YouTube channel', textLimit: 5000, imageCaptionLimit: 5000,
   requiresVideo: true, acceptsVideo: true, configured: youtubeConfigured, defaultVisibility,
@@ -163,7 +174,7 @@ export const youtube: OAuthProviderAdapter = {
     if (!media || media.type !== 'video/mp4') return { kind: 'failed', error: 'YouTube requires an MP4 video.' };
     const authorization = await youtubeAccess(channel.id, channel.workspaceId);
     if (!authorization) return { kind: 'failed', error: 'Reconnect the YouTube channel.' };
-    const [first = 'Untitled video', ...rest] = content.split('\n');
+    const snippet = youtubeText(content.trim());
     const privacy = options?.format && isVideoVisibility(options.format) ? options.format : defaultVisibility();
     const init = await fetch('https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status', {
       method: 'POST', redirect: 'error', signal: AbortSignal.timeout(15_000),
@@ -171,7 +182,7 @@ export const youtube: OAuthProviderAdapter = {
         Authorization: `Bearer ${authorization}`, 'Content-Type': 'application/json',
         'X-Upload-Content-Type': 'video/mp4', 'X-Upload-Content-Length': String(media.bytes.byteLength),
       },
-      body: JSON.stringify({ snippet: { title: first.slice(0, 100), description: rest.join('\n').slice(0, 5000) }, status: { privacyStatus: privacy } }),
+      body: JSON.stringify({ snippet, status: { privacyStatus: privacy } }),
     }).catch(() => null);
     if (!init) return { kind: 'uncertain', error: 'YouTube upload initialization was not confirmed.' };
     if (init.status === 401 || init.status === 403) return { kind: 'failed', error: 'YouTube denied upload access. Reconnect the channel.' };
