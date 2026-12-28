@@ -154,7 +154,10 @@ export const x: OAuthProviderAdapter = {
     let parent = opening.externalId;
     for (const part of rest) {
       const next = await postTweet(channel, { text: part, reply: { in_reply_to_tweet_id: parent } });
-      if (next.kind !== 'published') break; // The opening post is live; the thread just ends early.
+      if (next.kind !== 'published') { // The opening post is live; the thread just ends early.
+        console.error(JSON.stringify({ event: 'x.thread_ended_early', channelId: channel.id }));
+        break;
+      }
       parent = next.externalId;
     }
     return opening;
@@ -162,11 +165,14 @@ export const x: OAuthProviderAdapter = {
   reply: (_workspace, channel, _nonce, content, parentId) => postTweet(channel, { text: content, reply: { in_reply_to_tweet_id: parentId } }),
 };
 
-/** X's character weighting: most Latin text counts 1, emoji and CJK count 2, every link counts 23. */
-function xLength(text: string) {
+/** Web addresses X turns into links, with or without https:// ("xolnet.in"), but not the domain of an email address. */
+const xLink = /(https?:\/\/\S+|(?<![@\w.-])(?:[a-z0-9-]+\.)+[a-z]{2,}\b(?!@)(?:\/\S*)?)/i;
+
+/** X's character weighting: most Latin text counts 1, emoji and CJK count 2, every link counts 23. The composer counts the same way. */
+export function xLength(text: string) {
   let total = 0;
-  for (const piece of text.split(/(https?:\/\/\S+)/)) {
-    if (/^https?:\/\//.test(piece)) { total += 23; continue; }
+  for (const [index, piece] of text.split(xLink).entries()) {
+    if (index % 2) { total += 23; continue; }
     for (const char of piece) {
       const code = char.codePointAt(0)!;
       total += code <= 4351 || (code >= 8192 && code <= 8205) || (code >= 8208 && code <= 8223) || (code >= 8242 && code <= 8247) ? 1 : 2;
@@ -295,7 +301,13 @@ async function postTweet(channel: XChannel, body: Record<string, unknown>, optio
     if (!response) return { kind: 'uncertain', error: 'X did not confirm the post. Check the account before retrying.' };
     // X refuses long text from accounts without Premium (400 or 403); the caller then posts a thread instead.
     if (options?.lengthFallback && (response.status === 400 || response.status === 403)) return 'too-long';
-    if (response.status === 401 || response.status === 403) return { kind: 'failed', error: 'X denied publishing access. Reconnect the account.' };
+    if (response.status === 401) return { kind: 'failed', error: 'X denied publishing access. Reconnect the account.' };
+    if (response.status === 403) {
+      const problem = await response.json().catch(() => ({})) as { detail?: unknown; type?: unknown };
+      const detail = typeof problem.detail === 'string' ? problem.detail.slice(0, 300) : '';
+      console.error(JSON.stringify({ event: 'x.post_refused', type: problem.type, detail }));
+      return { kind: 'failed', error: `X refused the post${detail ? `: ${detail}` : '.'} Check the text, then try again. If that does not help, reconnect the X account.` };
+    }
     if (response.status === 402) return { kind: 'failed', error: creditsMessage };
     if (response.status === 429) return retryAfter(Number(response.headers.get('Retry-After')));
     const result = z.object({ data: z.object({ id: z.string() }) }).safeParse(await response.json().catch(() => ({})));

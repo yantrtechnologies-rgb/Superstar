@@ -154,7 +154,7 @@ export const guideTopics: GuideTopic[] = [
       {
         id: 'x', title: 'X (Twitter)', where: 'Channels → Add a channel', image: 'channel-x', alt: 'The Connect X account card',
         steps: ['Press **Authorize or reconnect X account**. On X, tick **I trust this app** first, then press **Authorize app**.'],
-        points: ['Posts can have text with one MP4 video or up to 4 photos.', 'Text over 280 characters is posted in full if the account has X Premium. Otherwise it becomes a numbered thread.'],
+        points: ['Posts can have text with one MP4 video or up to 4 photos.', 'Text over 280 characters is posted in full if the account has X Premium. Otherwise it becomes a numbered thread.', 'X counts every web address as 23 characters, even a short one like yourshop.in, and an emoji as 2. The counter in Create post counts the same way.'],
       },
       {
         id: 'slack', title: 'Slack', where: 'Channels → Add a channel', image: 'channel-slack', alt: 'The Connect Slack card',

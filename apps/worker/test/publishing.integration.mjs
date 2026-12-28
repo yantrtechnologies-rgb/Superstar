@@ -490,6 +490,18 @@ test('LinkedIn posts carry a video sent in parts, or photos', { timeout: 60_000 
   }
 });
 
+test('X text is counted the way X counts it', async () => {
+  const { splitForX, xLength } = await import('../../../packages/data/dist/x.js');
+  assert.equal(xLength('Visit xolnet.in'), 6 + 23);
+  assert.equal(xLength('Visit https://www.xolnet.in/a/long/path now'), 6 + 23 + 4);
+  assert.equal(xLength('Mail info@xolnet.in'), 19);
+  assert.equal(xLength('Trust and results. More 3.5 e.g. 🌐'), 35);
+  // 275 characters on screen, but over X's 280 because of the short web address.
+  const text = 'a'.repeat(265) + ' xolnet.in';
+  assert.equal(text.length, 275);
+  assert.equal(splitForX(text).length > 1, true);
+});
+
 test('an X post carries a video sent in chunks once X has processed it', { timeout: 60_000 }, async () => {
   const { providers, validateProviderPost } = await import('@cadencedesk/data');
   process.env.TOKEN_ENCRYPTION_KEY = Buffer.alloc(32, 0x19).toString('base64');
@@ -524,10 +536,11 @@ test('an X post carries a video sent in chunks once X has processed it', { timeo
     if (url.pathname === '/2/media/upload') {
       assert.equal(url.searchParams.get('media_id'), '777');
       checks++;
-      return Response.json({ data: { id: '777', processing_info: { state: final } } });
+      return Response.json({ data: { id: '777', processing_info: { state: final === 'refused' ? 'succeeded' : final } } });
     }
     assert.equal(url.pathname, '/2/tweets');
     posts.push(JSON.parse(init.body));
+    if (final === 'refused') return Response.json({ detail: 'You are not allowed to create this post.' }, { status: 403 });
     return Response.json({ data: { id: '888' } }, { status: 201 });
   };
   try {
@@ -544,6 +557,11 @@ test('an X post carries a video sent in chunks once X has processed it', { timeo
     assert.equal(refused.kind, 'failed');
     assert.match(refused.error, /could not process this video/);
     assert.equal(posts.length, 1);
+
+    // X's own reason reaches the person instead of a guess.
+    final = 'refused';
+    const denied = await providers.x.publish(workspace.slug, channel, 'nonce', 'Watch this', video, [video]);
+    assert.match(denied.error, /X refused the post: You are not allowed to create this post\./);
   } finally {
     globalThis.fetch = originalFetch;
     await prisma.workspace.delete({ where: { id: workspace.id } });

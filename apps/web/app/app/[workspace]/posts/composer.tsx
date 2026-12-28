@@ -46,6 +46,15 @@ const titleFromFirstLine: Record<string, string> = {
   pinterest: 'The first line is the Pin title. Everything below it is the description.',
   reddit: 'The first line is the post title. Everything below it is the text.',
 };
+/** Characters as the network counts them. X counts every web address as 23 and emoji as 2 (see xLength in packages/data). */
+function textLength(provider: string, text: string) {
+  if (provider !== 'x') return text.length;
+  return text.split(/(https?:\/\/\S+|(?<![@\w.-])(?:[a-z0-9-]+\.)+[a-z]{2,}\b(?!@)(?:\/\S*)?)/i).reduce((total, piece, index) => total + (index % 2 ? 23
+    : [...piece].reduce((sum, char) => {
+      const code = char.codePointAt(0)!;
+      return sum + (code <= 4351 || (code >= 8192 && code <= 8205) || (code >= 8208 && code <= 8223) || (code >= 8242 && code <= 8247) ? 1 : 2);
+    }, 0)), 0);
+}
 /** YouTube's title and description are saved as one text: the title on the first line (see youtubeText in packages/data). */
 function youtubeParts(text: string) {
   const [first = '', ...rest] = text.split('\n');
@@ -114,17 +123,18 @@ export function Composer({ workspace, channels, groups, providers, media: initia
     if (info && thread.length && !info.thread) notes.push('thread items are skipped');
     if (format === 'story') notes.push('posted as a Story: only the first photo or video, and the text isn\'t shown');
     if (format === 'reel') notes.push('posted as a Reel');
-    const long = limit !== null && text.length > limit;
+    const length = textLength(channel.provider, text);
+    const long = limit !== null && length > limit;
     if (long && info?.splitsLongText) notes.push(`over ${limit}: posts in full if the account has X Premium, otherwise as a numbered thread`);
-    return { channel, info, text, limit, over: long && !info?.splitsLongText, issues, notes };
+    return { channel, info, length, limit, over: long && !info?.splitsLongText, issues, notes };
   }), [chosen, providers, overrides, formats, content, firstType, mediaIds.length, thread.length]);
   /** What still stops this post from going out, in words shown next to the buttons. */
   const problems = [
     ...(selected.length ? [] : ['Choose at least one channel at the top of this page.']),
     ...(chosen.length || content.trim() ? [] : ['Write the post text.']),
-    ...checks.flatMap(({ channel, text, limit, over, issues }) => [
+    ...checks.flatMap(({ channel, length, limit, over, issues }) => [
       ...issues.map((issue) => `${channel.name}: ${issue}.`),
-      ...(over ? [`${channel.name}: the text is too long by ${text.length - limit!} characters.`] : []),
+      ...(over ? [`${channel.name}: the text is too long by ${length - limit!} characters.`] : []),
     ]),
   ];
 
@@ -336,11 +346,11 @@ export function Composer({ workspace, channels, groups, providers, media: initia
             );
           })}
           <ul className="counter-list" aria-label="Character counts">
-            {checks.map(({ channel, text, limit, over, issues, notes }) => (
+            {checks.map(({ channel, length, limit, over, issues, notes }) => (
               <li key={channel.id} className={over || issues.length ? 'bad' : ''}>
-                <strong>{channel.name}</strong> {limit !== null ? `${text.length}/${limit}` : ''}
+                <strong>{channel.name}</strong> {limit !== null ? `${length}/${limit}` : ''}
                 {issues.length > 0 && ` · ${issues.join(', ')}`}{notes.length > 0 && ` · ${notes.join(', ')}`}
-                {over && ` · too long by ${text.length - limit!}: open the ${channel.name} tab above the text box to write a shorter version just for it`}
+                {over && ` · too long by ${length - limit!}: open the ${channel.name} tab above the text box to write a shorter version just for it`}
               </li>
             ))}
           </ul>
