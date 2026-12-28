@@ -128,13 +128,16 @@ export const x: OAuthProviderAdapter = {
   kind: 'oauth', name: 'X account', textLimit: 280, imageCaptionLimit: 280,
   // X allows up to 4 photos per post.
   maxImages: 4,
+  acceptsVideo: true,
   splitsLongText: true,
-  connectionHelp: 'Connect an X account with OAuth 2.0 to publish text and photo posts.', configured: xConfigured,
+  connectionHelp: 'Connect an X account with OAuth 2.0 to publish text, photo and video posts.', configured: xConfigured,
   async publish(_workspace, channel, _nonce, content, image, images) {
     const photos = (images ?? (image ? [image] : [])).filter((item) => item.type.startsWith('image/')).slice(0, 4);
+    // X takes one video or up to 4 photos per post; the first file decides which.
+    const video = (images?.[0] ?? image)?.type === 'video/mp4' ? images?.[0] ?? image : undefined;
     let media: { media_ids: string[] } | undefined;
-    if (photos.length) {
-      const uploaded = await uploadPhotos(channel, photos);
+    if (video || photos.length) {
+      const uploaded = video ? await uploadVideo(channel, video) : await uploadPhotos(channel, photos);
       if (!Array.isArray(uploaded)) return uploaded;
       media = { media_ids: uploaded };
     }
@@ -220,6 +223,61 @@ async function uploadPhotos(channel: { id: string; workspaceId: string }, photos
       mediaIds.push(id);
     }
     return mediaIds;
+}
+
+const processing = z.object({ data: z.object({
+  processing_info: z.object({ state: z.string(), check_after_secs: z.number().optional() }).optional(),
+}) });
+const chunkBytes = 4 * 1024 * 1024;
+
+/** Uploads an MP4 in chunks and waits until X has processed it (start → send → finish → check). */
+async function uploadVideo(channel: { id: string; workspaceId: string }, video: { bytes: Uint8Array<ArrayBuffer> }): Promise<string[] | PublishResult> {
+  const authorization = await access(channel.id, channel.workspaceId);
+  if (!authorization) return { kind: 'failed', error: 'Reconnect the X account.' };
+  // Everything up to the post itself must finish well inside the publishing job's 3 minutes.
+  const deadline = Date.now() + 130_000;
+  const late = { kind: 'failed', error: 'X is taking too long to process this video; nothing was posted. Try again later.' } as const;
+  const call = async (path: string, init: RequestInit = {}): Promise<{ json: unknown } | PublishResult> => {
+    const left = deadline - Date.now();
+    if (left <= 0) return late;
+    const response = await fetch(`https://api.x.com/2/media/upload${path}`, {
+      ...init, redirect: 'error', signal: AbortSignal.timeout(left), headers: { ...init.headers, Authorization: `Bearer ${authorization}` },
+    }).catch(() => null);
+    if (!response) return { kind: 'failed', error: 'X did not confirm the video upload; nothing was posted.' };
+    if (response.status === 401 || response.status === 403) {
+      return { kind: 'failed', error: 'X refused the video upload. Reconnect the X account on the Channels page so it can upload videos, then try again.' };
+    }
+    if (response.status === 402) return { kind: 'failed', error: creditsMessage };
+    if (response.status === 429) return retryAfter(Number(response.headers.get('Retry-After')));
+    if (!response.ok) return { kind: 'failed', error: 'X rejected the video; nothing was posted. Save it as a standard MP4 (H.264 video, AAC sound) and retry.' };
+    return { json: await response.json().catch(() => ({})) };
+  };
+  const started = await call('/initialize', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ media_type: 'video/mp4', total_bytes: video.bytes.byteLength, media_category: 'tweet_video' }),
+  });
+  if (!('json' in started)) return started;
+  const session = z.object({ data: z.object({ id: z.string().regex(/^\d+$/) }) }).safeParse(started.json);
+  if (!session.success) return { kind: 'failed', error: 'X did not accept the video upload; nothing was posted.' };
+  const { id } = session.data.data;
+  for (let index = 0; index * chunkBytes < video.bytes.byteLength; index++) {
+    const form = new FormData();
+    form.set('segment_index', String(index));
+    form.set('media', new Blob([video.bytes.slice(index * chunkBytes, (index + 1) * chunkBytes)], { type: 'video/mp4' }), 'video.mp4');
+    const sent = await call(`/${id}/append`, { method: 'POST', body: form });
+    if (!('json' in sent)) return sent;
+  }
+  let checked = await call(`/${id}/finalize`, { method: 'POST' });
+  for (;;) {
+    if (!('json' in checked)) return checked;
+    const info = processing.safeParse(checked.json).data?.data.processing_info;
+    if (!info || info.state === 'succeeded') return [id];
+    if (info.state === 'failed') {
+      return { kind: 'failed', error: 'X could not process this video; nothing was posted. Save it as a standard MP4 (H.264 video, AAC sound) and retry.' };
+    }
+    await new Promise((resolve) => setTimeout(resolve, Math.min(Math.max(info.check_after_secs ?? 2, 1), 15) * 1000));
+    checked = await call(`?media_id=${id}&command=STATUS`);
+  }
 }
 
 const creditsMessage = 'X refused the post because the X developer account has no API credit. Add credit at console.x.com (Billing), then post again.';

@@ -103,7 +103,8 @@ export function Composer({ workspace, channels, groups, providers, media: initia
       if (!text) issues.push('empty text');
     }
     const notes: string[] = [];
-    if (info && mediaIds.length > info.maxImages) notes.push(`publishes the first ${info.maxImages === 1 ? 'file' : `${info.maxImages} files`}`);
+    if (hasVideo && mediaIds.length > 1 && ['x', 'linkedin'].includes(channel.provider)) notes.push('publishes only the video');
+    else if (info && mediaIds.length > info.maxImages) notes.push(`publishes the first ${info.maxImages === 1 ? 'file' : `${info.maxImages} files`}`);
     if (info && thread.length && !info.thread) notes.push('thread items are skipped');
     if (format === 'story') notes.push('posted as a Story: only the first photo or video, and the text isn\'t shown');
     if (format === 'reel') notes.push('posted as a Reel');

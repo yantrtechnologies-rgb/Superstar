@@ -413,6 +413,144 @@ test('LinkedIn OAuth binds one-time state to its actor and refreshes encrypted c
   }
 });
 
+test('LinkedIn posts carry a video sent in parts, or photos', { timeout: 60_000 }, async () => {
+  const { publishLinkedInDestination } = await import('../../../packages/data/dist/linkedin-api.js');
+  const originalFetch = globalThis.fetch;
+  const video = { type: 'video/mp4', bytes: Uint8Array.from({ length: 10 }, (_, index) => index) };
+  const photo = { type: 'image/png', bytes: Uint8Array.of(1, 2, 3) };
+  const parts = [];
+  const posts = [];
+  let photos = 0;
+  let status = () => Response.json({ status: 'AVAILABLE' });
+  let notReady = 0;
+  let uploadHost = 'www.linkedin.com';
+  globalThis.fetch = async (input, init) => {
+    const url = new URL(input);
+    if (url.pathname.startsWith('/dms-uploads/')) {
+      assert.equal(url.hostname, 'www.linkedin.com');
+      assert.equal(init.method, 'PUT');
+      if (url.pathname.includes('photo')) { photos++; assert.equal(init.headers.Authorization, 'Bearer fixture'); return new Response(null, { status: 201 }); }
+      assert.equal(init.headers.Authorization, undefined);
+      parts.push([...init.body]);
+      return new Response(null, { status: 200, headers: { etag: `"tag-${parts.length}"` } });
+    }
+    assert.equal(url.hostname, 'api.linkedin.com');
+    const body = init.body ? JSON.parse(init.body) : null;
+    if (url.pathname === '/rest/images') {
+      assert.deepEqual(body, { initializeUploadRequest: { owner: 'urn:li:person:me' } });
+      return Response.json({ value: { uploadUrl: `https://${uploadHost}/dms-uploads/photo`, image: `urn:li:image:${photos + 1}` } });
+    }
+    if (url.pathname === '/rest/videos' && url.searchParams.get('action') === 'initializeUpload') {
+      assert.equal(body.initializeUploadRequest.fileSizeBytes, 10);
+      return Response.json({ value: { video: 'urn:li:video:V1', uploadToken: 'token', uploadInstructions: [
+        { uploadUrl: 'https://www.linkedin.com/dms-uploads/a', firstByte: 0, lastByte: 5 },
+        { uploadUrl: 'https://www.linkedin.com/dms-uploads/b', firstByte: 6, lastByte: 9 },
+      ] } });
+    }
+    if (url.pathname === '/rest/videos') {
+      assert.deepEqual(body, { finalizeUploadRequest: { video: 'urn:li:video:V1', uploadToken: 'token', uploadedPartIds: ['tag-1', 'tag-2'] } });
+      return new Response(null, { status: 200 });
+    }
+    if (url.pathname === '/rest/videos/urn%3Ali%3Avideo%3AV1') return status();
+    assert.equal(url.pathname, '/rest/posts');
+    if (notReady-- > 0) return new Response(null, { status: 400 });
+    posts.push(body);
+    return new Response(null, { status: 201, headers: { 'x-restli-id': 'urn:li:ugcPost:42' } });
+  };
+  const publish = (media) => { parts.length = 0; return publishLinkedInDestination('person:me', 'fixture', 'Caption', media, Date.now() + 30_000); };
+  try {
+    assert.equal((await publish([video])).kind, 'published');
+    assert.deepEqual(parts, [[0, 1, 2, 3, 4, 5], [6, 7, 8, 9]]);
+    assert.deepEqual(posts.at(-1).content, { media: { id: 'urn:li:video:V1' } });
+    assert.equal(posts.at(-1).commentary, 'Caption');
+
+    // Without permission to read the progress, the post is tried and repeated until LinkedIn has the video ready.
+    status = () => new Response(null, { status: 403 });
+    notReady = 1;
+    assert.equal((await publish([video])).kind, 'published');
+    assert.equal(posts.length, 2);
+
+    status = () => Response.json({ status: 'PROCESSING_FAILED' });
+    const refused = await publish([video]);
+    assert.equal(refused.kind, 'failed');
+    assert.match(refused.error, /could not process this video/);
+    assert.equal(posts.length, 2);
+
+    assert.equal((await publish([photo])).kind, 'published');
+    assert.deepEqual(posts.at(-1).content, { media: { id: 'urn:li:image:1' } });
+    assert.equal((await publish([photo, photo])).kind, 'published');
+    assert.deepEqual(posts.at(-1).content, { multiImage: { images: [{ id: 'urn:li:image:2' }, { id: 'urn:li:image:3' }] } });
+
+    // The token is never sent to an upload address outside LinkedIn.
+    uploadHost = 'uploads.example.invalid';
+    assert.equal((await publish([photo])).kind, 'failed');
+    assert.equal(posts.length, 4);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test('an X post carries a video sent in chunks once X has processed it', { timeout: 60_000 }, async () => {
+  const { providers, validateProviderPost } = await import('@cadencedesk/data');
+  process.env.TOKEN_ENCRYPTION_KEY = Buffer.alloc(32, 0x19).toString('base64');
+  const { sealToken } = await import('../../../packages/data/dist/token-vault.js');
+  const owner = await prisma.user.create({ data: { email: 'x-video-' + crypto.randomUUID() + '@example.invalid' } });
+  const workspace = await createWorkspace(owner.id, 'X Fixture', 'UTC');
+  const channel = await prisma.channel.create({ data: { workspaceId: workspace.id, provider: 'x', externalId: '1234', name: '@fixture' } });
+  await prisma.providerCredential.create({ data: {
+    channelId: channel.id, accessToken: sealToken('fixture-x', `x/${workspace.id}/${channel.id}/access`), accessExpiresAt: new Date(Date.now() + 3_600_000),
+  } });
+  const video = { type: 'video/mp4', bytes: new Uint8Array(4 * 1024 * 1024 + 7) };
+  const originalFetch = globalThis.fetch;
+  const chunks = [];
+  const posts = [];
+  let checks = 0;
+  let final = 'succeeded';
+  globalThis.fetch = async (input, init) => {
+    const url = new URL(input);
+    assert.equal(url.hostname, 'api.x.com');
+    assert.equal(init.headers.Authorization, 'Bearer fixture-x');
+    if (url.pathname === '/2/media/upload/initialize') {
+      assert.deepEqual(JSON.parse(init.body), { media_type: 'video/mp4', total_bytes: video.bytes.byteLength, media_category: 'tweet_video' });
+      return Response.json({ data: { id: '777' } });
+    }
+    if (url.pathname === '/2/media/upload/777/append') {
+      chunks.push([init.body.get('segment_index'), init.body.get('media').size]);
+      return Response.json({ data: {} });
+    }
+    if (url.pathname === '/2/media/upload/777/finalize') {
+      return Response.json({ data: { id: '777', processing_info: { state: 'pending', check_after_secs: 1 } } });
+    }
+    if (url.pathname === '/2/media/upload') {
+      assert.equal(url.searchParams.get('media_id'), '777');
+      checks++;
+      return Response.json({ data: { id: '777', processing_info: { state: final } } });
+    }
+    assert.equal(url.pathname, '/2/tweets');
+    posts.push(JSON.parse(init.body));
+    return Response.json({ data: { id: '888' } }, { status: 201 });
+  };
+  try {
+    validateProviderPost('x', 'Watch this', 'video/mp4');
+    validateProviderPost('linkedin', 'Watch this', 'video/mp4');
+    const published = await providers.x.publish(workspace.slug, channel, 'nonce', 'Watch this', video, [video]);
+    assert.equal(published.kind, 'published');
+    assert.deepEqual(chunks, [['0', 4 * 1024 * 1024], ['1', 7]]);
+    assert.equal(checks, 1);
+    assert.deepEqual(posts, [{ text: 'Watch this', media: { media_ids: ['777'] } }]);
+
+    final = 'failed';
+    const refused = await providers.x.publish(workspace.slug, channel, 'nonce', 'Watch this', video, [video]);
+    assert.equal(refused.kind, 'failed');
+    assert.match(refused.error, /could not process this video/);
+    assert.equal(posts.length, 1);
+  } finally {
+    globalThis.fetch = originalFetch;
+    await prisma.workspace.delete({ where: { id: workspace.id } });
+    await prisma.user.delete({ where: { id: owner.id } });
+  }
+});
+
 test('a YouTube post uploads with the visibility chosen for it', async () => {
   const { loadComposerPost, providers, ProviderConfigurationError, saveComposerPost, beginYouTubeConnection, completeYouTubeConnection } = await import('@cadencedesk/data');
   const owner = await prisma.user.create({ data: { email: 'youtube-' + crypto.randomUUID() + '@example.invalid' } });

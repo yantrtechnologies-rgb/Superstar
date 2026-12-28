@@ -147,14 +147,14 @@ export const guideTopics: GuideTopic[] = [
         id: 'linkedin', title: 'LinkedIn', where: 'Channels → Add a channel', image: 'channel-linkedin', alt: 'The Connect LinkedIn card',
         steps: ['Press **Authorize or reconnect LinkedIn** to connect your personal LinkedIn profile, and press **Allow** on LinkedIn.'],
         points: [
-          'LinkedIn posts from Superstar are text only, up to 3,000 characters.',
+          'Posts can have text up to 3,000 characters, with one MP4 video or up to 10 photos.',
           '**Company pages** have their own card, **Connect LinkedIn Page**. LinkedIn has to approve Superstar for company pages first. Until then you see a message and nothing is connected.',
         ],
       },
       {
         id: 'x', title: 'X (Twitter)', where: 'Channels → Add a channel', image: 'channel-x', alt: 'The Connect X account card',
         steps: ['Press **Authorize or reconnect X account**. On X, tick **I trust this app** first, then press **Authorize app**.'],
-        points: ['Posts can have text and up to 4 photos.', 'Text over 280 characters is posted in full if the account has X Premium. Otherwise it becomes a numbered thread.'],
+        points: ['Posts can have text with one MP4 video or up to 4 photos.', 'Text over 280 characters is posted in full if the account has X Premium. Otherwise it becomes a numbered thread.'],
       },
       {
         id: 'slack', title: 'Slack', where: 'Channels → Add a channel', image: 'channel-slack', alt: 'The Connect Slack card',
@@ -276,8 +276,8 @@ export const guideTopics: GuideTopic[] = [
             ['Facebook Page', '63,206 characters', 'Up to 10 photos, or a video'],
             ['Instagram', '2,200 characters', 'Photo or video needed, up to 10 photos'],
             ['YouTube', '5,000 characters', 'One MP4 video needed'],
-            ['LinkedIn', '3,000 characters', 'Text only'],
-            ['X', '280 characters, longer with Premium or as a thread', 'Up to 4 photos'],
+            ['LinkedIn', '3,000 characters', 'One MP4 video or up to 10 photos'],
+            ['X', '280 characters, longer with Premium or as a thread', 'One MP4 video or up to 4 photos'],
             ['Slack', '4,000 characters', 'One photo or video'],
             ['Discord', '2,000 characters', 'One photo'],
             ['Telegram', '4,096 characters, or 1,024 with a photo', 'One photo'],

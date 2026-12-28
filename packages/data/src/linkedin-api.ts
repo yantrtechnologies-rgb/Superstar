@@ -1,4 +1,5 @@
-import { ProviderConfigurationError, retryAfter, type PublishResult } from './provider-contract';
+import { z } from 'zod';
+import { ProviderConfigurationError, retryAfter, type PublishingImage, type PublishResult } from './provider-contract';
 import { vaultConfigured } from './token-vault';
 
 const tokenEndpoint = 'https://www.linkedin.com/oauth/v2/accessToken';
@@ -195,24 +196,120 @@ export async function linkedInDestinations(access: string, mode: LinkedInMode = 
   return destinations;
 }
 
-export async function publishLinkedInDestination(destinationId: string, access: string, content: string): Promise<PublishResult | { kind: 'unauthorized' }> {
+type LinkedInResult = PublishResult | { kind: 'unauthorized' };
+const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+/** Upload links carry the person's token, so only LinkedIn's own servers are accepted. */
+const uploadUrl = z.url().refine((value) => {
+  const { protocol, hostname } = new URL(value);
+  return protocol === 'https:' && (hostname === 'linkedin.com' || hostname.endsWith('.linkedin.com'));
+});
+const imageStart = z.object({ value: z.object({ uploadUrl, image: z.string().startsWith('urn:li:image:') }) });
+const videoStart = z.object({ value: z.object({
+  video: z.string().startsWith('urn:li:video:'), uploadToken: z.string().default(''),
+  uploadInstructions: z.array(z.object({ uploadUrl, firstByte: z.number().int().min(0), lastByte: z.number().int().min(0) })).min(1),
+}) });
+
+async function mediaAction(access: string, path: string, body: unknown): Promise<{ json: unknown } | LinkedInResult> {
+  const response = await fetch(`https://api.linkedin.com/rest/${path}`, {
+    method: 'POST', redirect: 'error', signal: AbortSignal.timeout(15_000),
+    headers: { ...marketingHeaders(access), 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+  }).catch(() => null);
+  if (!response) return { kind: 'failed', error: 'LinkedIn did not confirm the upload; nothing was posted.' };
+  if (response.status === 401) return { kind: 'unauthorized' };
+  if (response.status === 429) return retryAfter(Number(response.headers.get('Retry-After')));
+  if (!response.ok) {
+    console.error(JSON.stringify({ event: 'linkedin.media_refused', path, status: response.status }));
+    return { kind: 'failed', error: 'LinkedIn refused the file; nothing was posted. Videos must be MP4, at least 75 KB and 3 seconds to 30 minutes long. If the file is fine, reconnect the LinkedIn account.' };
+  }
+  return { json: await response.json().catch(() => ({})) };
+}
+
+async function uploadImage(author: string, access: string, image: PublishingImage): Promise<{ id: string } | LinkedInResult> {
+  const started = await mediaAction(access, 'images?action=initializeUpload', { initializeUploadRequest: { owner: author } });
+  if (!('json' in started)) return started;
+  const target = imageStart.safeParse(started.json);
+  if (!target.success) return { kind: 'failed', error: 'LinkedIn did not accept the photo upload; nothing was posted.' };
+  const sent = await fetch(target.data.value.uploadUrl, {
+    method: 'PUT', body: image.bytes, redirect: 'error', signal: AbortSignal.timeout(30_000),
+    headers: { Authorization: `Bearer ${access}`, 'Content-Type': image.type },
+  }).catch(() => null);
+  return sent?.ok ? { id: target.data.value.image } : { kind: 'failed', error: 'LinkedIn did not accept one of the photos; nothing was posted.' };
+}
+
+async function uploadVideo(author: string, access: string, video: PublishingImage, deadline: number): Promise<{ id: string } | LinkedInResult> {
+  const started = await mediaAction(access, 'videos?action=initializeUpload', {
+    initializeUploadRequest: { owner: author, fileSizeBytes: video.bytes.byteLength, uploadCaptions: false, uploadThumbnail: false },
+  });
+  if (!('json' in started)) return started;
+  const target = videoStart.safeParse(started.json);
+  const refused = { kind: 'failed', error: 'LinkedIn did not accept the video upload; nothing was posted.' } as const;
+  if (!target.success) return refused;
+  const { video: id, uploadToken, uploadInstructions } = target.data.value;
+  const uploadedPartIds: string[] = [];
+  for (const part of uploadInstructions) {
+    const left = deadline - Date.now();
+    // These links are already signed; LinkedIn asks for no Authorization header here.
+    const sent = left > 0 ? await fetch(part.uploadUrl, {
+      method: 'PUT', body: video.bytes.slice(part.firstByte, part.lastByte + 1), redirect: 'error', signal: AbortSignal.timeout(left),
+      headers: { 'Content-Type': 'application/octet-stream' },
+    }).catch(() => null) : null;
+    const tag = sent?.headers.get('etag')?.replace(/^"|"$/g, '');
+    if (!sent?.ok || !tag) return refused;
+    uploadedPartIds.push(tag);
+  }
+  const finished = await mediaAction(access, 'videos?action=finalizeUpload', { finalizeUploadRequest: { video: id, uploadToken, uploadedPartIds } });
+  if (!('json' in finished)) return finished;
+  while (Date.now() < deadline) {
+    const response = await fetch(`https://api.linkedin.com/rest/videos/${encodeURIComponent(id)}`, {
+      headers: marketingHeaders(access), redirect: 'error', signal: AbortSignal.timeout(10_000),
+    }).catch(() => null);
+    // Permission to post may not include reading the upload's progress; the post itself then tells whether it is ready.
+    if (response && [401, 403, 404].includes(response.status)) return { id };
+    const { status } = await response?.json().catch(() => ({})) as { status?: string } ?? {};
+    if (response?.ok && status === 'AVAILABLE') return { id };
+    if (response?.ok && status === 'PROCESSING_FAILED') {
+      return { kind: 'failed', error: 'LinkedIn could not process this video; nothing was posted. Save it again as a standard MP4 (H.264 video, AAC sound) and retry.' };
+    }
+    await pause(3000);
+  }
+  return { kind: 'failed', error: 'LinkedIn is taking too long to process this video; nothing was posted. Try again later.' };
+}
+
+export async function publishLinkedInDestination(
+  destinationId: string, access: string, content: string, media: PublishingImage[] = [], deadline = Date.now(),
+): Promise<LinkedInResult> {
   const match = /^(person|organization):([A-Za-z0-9_-]{1,128})$/.exec(destinationId);
   const legacyMember = /^[A-Za-z0-9_-]{1,128}$/.test(destinationId) ? destinationId : null;
   if (!match && !legacyMember) return { kind: 'failed', error: 'Reconnect the LinkedIn destination.' };
   const author = legacyMember ? `urn:li:person:${legacyMember}` : `urn:li:${match![1]}:${match![2]}`;
+  const ids: string[] = [];
+  for (const item of media) {
+    const uploaded = item.type === 'video/mp4' ? await uploadVideo(author, access, item, deadline) : await uploadImage(author, access, item);
+    if (!('id' in uploaded)) return uploaded;
+    ids.push(uploaded.id);
+  }
+  const attachment = ids.length > 1 ? { content: { multiImage: { images: ids.map((id) => ({ id })) } } }
+    : ids.length ? { content: { media: { id: ids[0] } } } : {};
   try {
-    const response = await fetch('https://api.linkedin.com/rest/posts', {
+    const send = () => fetch('https://api.linkedin.com/rest/posts', {
       method: 'POST', redirect: 'error', signal: AbortSignal.timeout(12_000),
       headers: { ...marketingHeaders(access), 'Content-Type': 'application/json' },
       body: JSON.stringify({
         author,
         commentary: content,
+        ...attachment,
         lifecycleState: 'PUBLISHED',
         visibility: 'PUBLIC',
         distribution: { feedDistribution: 'MAIN_FEED', targetEntities: [], thirdPartyDistributionChannels: [] },
         isReshareDisabledByAuthor: false,
       }),
     });
+    let response = await send();
+    // A 400 means nothing was posted; with a fresh upload it usually means LinkedIn is still preparing the file.
+    for (let attempt = 0; response.status === 400 && ids.length && attempt < 6 && Date.now() < deadline; attempt++) {
+      await pause(5000);
+      response = await send();
+    }
     if (response.status === 401) return { kind: 'unauthorized' };
     if (response.status === 429) return retryAfter(Number(response.headers.get('Retry-After')));
     if (response.status >= 500) return { kind: 'uncertain', error: 'Check LinkedIn before sending the post again.' };
