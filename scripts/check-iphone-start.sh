@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Opens the built iPhone app on a simulator, signed out, against the live website. The app must show the sign-in page
-# itself: if it hands the page to Safari, Safari starts running on the simulator, and this check fails.
-# It then repeats that with the settings of app version 1.0.52, which people already have, and with settings that must
-# open Safari, which proves the check notices it; those two results are only reported.
+# itself; the words on its screen are read to tell.
+# It then repeats that with the settings of app version 1.0.52, which people already have, and with settings that have
+# the fault of opening sign-in in Safari, which proves the check notices it; those two results are only reported.
 # Usage: check-iphone-start.sh <App.app> <folder for screenshots>
 set -uo pipefail
 APP="$1"; OUT="$2"; BUNDLE=in.xolnet.superstar
@@ -48,13 +48,23 @@ variant() {
   echo "$copy"
 }
 
-NEW=$(try_app "$APP" this-build)
-OLD=$(try_app "$(variant old-settings 'delete c.server.allowNavigation')" version-1.0.52)
-# This start address redirects outside itself, exactly the fault that sent sign-in to Safari: it must be noticed.
-CONTROL=$(try_app "$(variant control 'delete c.server.allowNavigation; c.server.url="https://superstar.xolnet.in/favicon.ico"')" control)
+# The sign-in form on the app's own screen, or not (the offline page, or Safari in front).
+verdict() {
+  if [ "$1" = "stayed" ] && [[ "$2" == *"Email address"* ]]; then echo "sign-in shown in the app"; else echo "sign-in NOT shown in the app ($1)"; fi
+}
 
-echo "::notice title=iPhone start: this build::$NEW. Screen: $(words this-build)"
-echo "::notice title=iPhone start: version 1.0.52 with the live website::$OLD. Screen: $(words version-1.0.52)"
-echo "::notice title=iPhone start: control that must open Safari::$CONTROL. Screen: $(words control)"
-[ "$CONTROL" = "safari" ] || echo "::warning title=iPhone start check::The control did not open Safari ($CONTROL), so this check cannot be trusted."
-[ "$NEW" = "stayed" ] || { echo "::error title=iPhone start check::The app did not keep sign-in inside itself ($NEW)."; exit 1; }
+NEW=$(try_app "$APP" this-build); NEW_WORDS=$(words this-build)
+OLD=$(try_app "$(variant old-settings 'delete c.server.allowNavigation')" version-1.0.52); OLD_WORDS=$(words version-1.0.52)
+# This start address redirects outside itself, exactly the fault that broke sign-in: the check must notice it. (Safari
+# itself may not start here, because the notification question covers the app; the app then shows its offline page.)
+CONTROL=$(try_app "$(variant control 'delete c.server.allowNavigation; c.server.url="https://superstar.xolnet.in/favicon.ico"')" control)
+CONTROL_WORDS=$(words control)
+
+echo "::notice title=iPhone start: this build::$(verdict "$NEW" "$NEW_WORDS"). Screen: $NEW_WORDS"
+echo "::notice title=iPhone start: version 1.0.52 with the live website::$(verdict "$OLD" "$OLD_WORDS"). Screen: $OLD_WORDS"
+echo "::notice title=iPhone start: control with the old fault::$(verdict "$CONTROL" "$CONTROL_WORDS"). Screen: $CONTROL_WORDS"
+[[ "$(verdict "$CONTROL" "$CONTROL_WORDS")" == *NOT* ]] || echo "::warning title=iPhone start check::The control showed sign-in too, so this check cannot be trusted."
+if [[ "$(verdict "$NEW" "$NEW_WORDS")" == *NOT* ]]; then
+  echo "::error title=iPhone start check::The app did not show sign-in inside itself."
+  exit 1
+fi
