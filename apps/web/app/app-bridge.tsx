@@ -216,7 +216,9 @@ export function AppBridge() {
   // Moving between pages does not load them afresh, but a later reload would: keep an address the iPhone app may load.
   useEffect(() => {
     if (pathname && isIphoneApp() && !staysInApp(pathname)) {
-      window.history.replaceState(null, '', '/app-ios' + pathname + window.location.search + window.location.hash);
+      // Auth.js shows its "Check your inbox" page at an address of its own, which only redirects to the real one.
+      const page = pathname === '/api/auth/verify-request' ? '/login/check-email' : pathname + window.location.search + window.location.hash;
+      window.history.replaceState(null, '', '/app-ios' + page);
     }
   }, [pathname]);
   useEffect(() => {
