@@ -65,6 +65,29 @@ function signInReturn(url: string | undefined) {
   return `/login/app/exchange?code=${encodeURIComponent(code)}&verifier=${encodeURIComponent(verifier)}`;
 }
 
+/** The iPhone app opens any address that does not begin with /app in Safari (see lib/iphone-app.ts). */
+const isIphoneApp = () => {
+  const capacitor = (window as CapacitorWindow).Capacitor;
+  return Boolean(capacitor?.isNativePlatform?.()) && capacitor?.getPlatform?.() === 'ios';
+};
+const staysInApp = (path: string) => path.startsWith('/app');
+
+/** Loads one of this site's addresses, keeping the iPhone app inside itself. */
+async function go(href: string) {
+  let target = new URL(href, window.location.origin);
+  if (isIphoneApp() && !staysInApp(target.pathname)) {
+    if (/^\/(api|login\/app\/exchange)(\/|$)/.test(target.pathname)) {
+      // These do something (finish a sign-in or a connection) and then redirect: do that in the background, then
+      // open the page they lead to.
+      const answer = await fetch(target.href, { cache: 'no-store' }).catch(() => null);
+      target = new URL(answer?.url || '/app', window.location.origin);
+      if (target.origin !== window.location.origin || target.pathname.startsWith('/api/')) target = new URL('/app', window.location.origin);
+    }
+    if (!staysInApp(target.pathname)) target.pathname = '/app-ios' + target.pathname;
+  }
+  window.location.href = target.href;
+}
+
 async function registerToken(token: string, platform: string) {
   // Sent on every full load of the app area, so the phone always belongs to whoever is signed in now (the server
   // only writes when that changes). The token is kept in a cookie so signing out can unregister this phone.
@@ -97,12 +120,23 @@ export function AppBridge() {
       if (exchange) {
         window.clearTimeout(reloadTimer);
         void capacitor.Plugins?.Browser?.close().catch(() => undefined);
-        window.location.href = exchange;
+        void go(exchange);
         return;
       }
       const target = safeTarget(url);
-      if (target && target !== window.location.href) window.location.href = target;
+      if (target && target !== window.location.href) void go(target);
     };
+    // A plain form that loads another page (Confirm sign-in) would leave the iPhone app.
+    const onPlainForm = (event: Event) => {
+      const form = event.target as HTMLFormElement | null;
+      if (event.defaultPrevented || !isIphoneApp() || form?.method !== 'get') return;
+      const target = new URL(form.action);
+      if (target.origin !== window.location.origin || staysInApp(target.pathname)) return;
+      event.preventDefault();
+      target.search = new URLSearchParams([...new FormData(form)].map(([key, value]) => [key, String(value)])).toString();
+      void go(target.href);
+    };
+    document.addEventListener('submit', onPlainForm);
     // "Sign in with Google" in the app: run it in the phone's browser instead of the form's normal action.
     const onGoogle = (event: Event) => {
       const browser = capacitor.Plugins?.Browser;
@@ -171,13 +205,20 @@ export function AppBridge() {
       disposed = true;
       document.removeEventListener('submit', onSubmit, true);
       document.removeEventListener('submit', onGoogle, true);
+      document.removeEventListener('submit', onPlainForm);
       listeners.forEach((listener) => listener.remove());
     };
   }, []);
   // Push (and the quick-action workspace) start when the person reaches the app area, including after a sign-in
   // that moves there without a full page load.
   const pathname = usePathname();
-  const inApp = Boolean(pathname?.startsWith('/app'));
+  const inApp = /^\/app(\/|$)/.test(pathname ?? '');
+  // Moving between pages does not load them afresh, but a later reload would: keep an address the iPhone app may load.
+  useEffect(() => {
+    if (pathname && isIphoneApp() && !staysInApp(pathname)) {
+      window.history.replaceState(null, '', '/app-ios' + pathname + window.location.search + window.location.hash);
+    }
+  }, [pathname]);
   useEffect(() => {
     const workspace = pathname?.match(/^\/app\/([a-z0-9-]{1,64})(\/|$)/)?.[1];
     if (workspace) localStorage.setItem('superstar-last-workspace', workspace);
@@ -192,8 +233,9 @@ export function AppBridge() {
     };
     const open = (url: string | undefined) => {
       const target = safeTarget(url);
-      if (target && target !== window.location.href) window.location.href = target;
-    };    const messaging = capacitor.Plugins?.FirebaseMessaging;
+      if (target && target !== window.location.href) void go(target);
+    };
+    const messaging = capacitor.Plugins?.FirebaseMessaging;
     // Push needs a signed-in user, so only register inside the app area (not on the sign-in pages).
     if (messaging) {
       const platform = capacitor.getPlatform?.() === 'ios' ? 'ios' : 'android';

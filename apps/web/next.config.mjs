@@ -1,3 +1,9 @@
+const reviewHeaders = [
+  { key: 'Cache-Control', value: 'private, no-store' },
+  { key: 'Referrer-Policy', value: 'no-referrer' },
+  { key: 'X-Robots-Tag', value: 'noindex, nofollow' },
+];
+
 const config = {
   experimental: { serverActions: { bodySizeLimit: '22mb' } },
   outputFileTracingIncludes: {
@@ -12,6 +18,8 @@ const config = {
     return [
       { source: '/.well-known/assetlinks.json', destination: '/api/well-known/assetlinks' },
       { source: '/.well-known/apple-app-site-association', destination: '/api/well-known/apple-app-site-association' },
+      // The iPhone app keeps only addresses beginning with /app inside itself (see lib/iphone-app.ts).
+      { source: '/app-ios/:path*', destination: '/:path*' },
     ];
   },
   async headers() {
@@ -27,11 +35,10 @@ const config = {
       headers: [{ key: 'Referrer-Policy', value: 'no-referrer' }, { key: 'Cache-Control', value: 'private, no-store' }],
     }, {
       source: '/review/:path*',
-      headers: [
-        { key: 'Cache-Control', value: 'private, no-store' },
-        { key: 'Referrer-Policy', value: 'no-referrer' },
-        { key: 'X-Robots-Tag', value: 'noindex, nofollow' },
-      ],
+      headers: reviewHeaders,
+    }, {
+      source: '/app-ios/review/:path*',
+      headers: reviewHeaders,
     }];
   },
 };

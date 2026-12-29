@@ -138,6 +138,14 @@ jobs:
           name: superstar-ios-simulator-${{ github.run_number }}
           path: ${{ runner.temp }}/Superstar-ios-simulator.zip
           if-no-files-found: error
+      - name: Open the app on an iPhone simulator (sign-in must stay in the app, not open Safari)
+        run: bash ../scripts/check-iphone-start.sh "$RUNNER_TEMP/dd/Build/Products/Debug-iphonesimulator/App.app" "$RUNNER_TEMP/iphone-start"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: superstar-iphone-start-${{ github.run_number }}
+          path: ${{ runner.temp }}/iphone-start
+          if-no-files-found: ignore
       - name: Decide whether to upload to TestFlight
         id: upload
         env:
