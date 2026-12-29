@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { PublicFooter } from './public-footer';
+import { StoreLinks } from './store-links';
 
 const connect = '/app?intent=channels';
 
@@ -44,6 +45,7 @@ export default function Home() {
             <Link href={connect} className="btn btn-light btn-pill">Connect your channels →</Link>
             <Link href="/guide" className="btn btn-outline btn-pill">See how it works</Link>
           </div>
+          <StoreLinks />
           <ul className="provider-strip" aria-label="Supported networks" id="channels">
             {providers.map(([id, mark, name]) => <li key={id} data-provider={id} title={name}><span aria-hidden="true">{mark}</span><span className="sr-only">{name}</span></li>)}
           </ul>

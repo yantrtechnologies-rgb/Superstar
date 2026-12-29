@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { company } from './company';
+import { StoreLinks } from './store-links';
 
 /** Footer for every public page: navigation, legal links and the operating company's registered details. */
 export function PublicFooter() {
@@ -15,6 +16,7 @@ export function PublicFooter() {
         <Link href="/legal/refunds">Refunds</Link>
         <Link href="/legal/data-deletion">Data deletion</Link>
       </nav>
+      <StoreLinks />
       <p className="public-footer-company">
         Superstar is made by <a href={company.website}>Xolnet</a>, Sambalpur, Odisha.<br />
         © {new Date().getFullYear()} {company.legalName} · CIN {company.cin} · {company.address} ·{' '}

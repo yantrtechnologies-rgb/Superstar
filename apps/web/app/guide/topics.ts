@@ -704,7 +704,7 @@ export const guideTopics: GuideTopic[] = [
     sections: [
       {
         id: 'app', title: 'Use Superstar on your phone', image: 'phone-overview', alt: 'The overview in the phone app',
-        intro: 'Get **Superstar** from Google Play and sign in with the same account. Your workspaces, posts and settings are the same as on the website.',
+        intro: 'Get **Superstar** from your phone’s app store (the [home page](/) links to it) and sign in with the same account. Your workspaces, posts and settings are the same as on the website.',
         points: ['Swipe the menu at the top sideways to reach every page.', 'Press **+** to create a post.', 'Hold down the app’s icon on your home screen for shortcuts to **New post**, **Approvals** and **Calendar**.'],
       },
       {

@@ -45,3 +45,16 @@ test('guide pictures can be enlarged, pages fit a phone, and the app shows nothi
   await page.evaluate(() => { document.documentElement.dataset.nativeApp = 'android'; });
   await expect(page.getByRole('link', { name: 'Plans and AI credits' })).toBeHidden();
 });
+
+test('the website links to both app stores, and the phone apps do not show those links', async ({ page }) => {
+  await page.goto('/');
+  const links = page.getByRole('list', { name: 'Get the phone app' });
+  await expect(links).toHaveCount(2); // under the main heading and in the footer
+  await expect(links.first().getByRole('link', { name: /App Store/ })).toHaveAttribute('href', 'https://apps.apple.com/app/id6851713675');
+  await expect(links.first().getByRole('link', { name: /Google Play/ })).toHaveAttribute('href', /id=in\.xolnet\.superstar$/);
+  await expect(links.first()).toBeVisible();
+
+  await page.evaluate(() => document.documentElement.setAttribute('data-native-app', 'ios'));
+  await expect(page.locator('.store-links').first()).toBeHidden();
+  await expect(page.locator('.store-links').last()).toBeHidden();
+});
