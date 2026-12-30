@@ -664,6 +664,15 @@ export const guideTopics: GuideTopic[] = [
         points: ['Only an owner can do this. Type the workspace’s exact name to confirm.', 'Everything in it is deleted for everyone, for good. If you have a paid plan, cancel it first.'],
       },
       {
+        id: 'language', title: 'Use Superstar in your language', where: 'Your workspaces → Language, or the account menu (your initial, top right)',
+        intro: 'Superstar\'s menus, buttons and messages are available in English, Hindi, Spanish, French, German, Portuguese (Brazil), Indonesian, Japanese and Arabic. On your first visit it offers your own language.',
+        steps: [
+          'Open the list with the globe icon. It is on **Your workspaces**, in the account menu, on the sign-in page and at the bottom of the website.',
+          'Choose a language. The page changes straight away and Superstar remembers it on this device.',
+        ],
+        note: 'Your posts are not translated, and everyone on the team can use a different language. This guide, the legal pages and emails are in English.',
+      },
+      {
         id: 'delete-account', title: 'Delete your account', where: 'Your workspaces → Delete account',
         intro: 'You can delete your Superstar account yourself, on the website or in the app.',
         steps: [

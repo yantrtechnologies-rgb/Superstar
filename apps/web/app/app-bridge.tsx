@@ -3,6 +3,7 @@
 import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { appLockEnabled, haptic, verifyBiometric } from '../lib/native';
+import { useT } from '../lib/i18n-client';
 
 type Listener = { remove: () => void };
 type Plugin = { addListener: (event: string, handler: (data: never) => void) => Promise<Listener> | Listener };
@@ -105,6 +106,7 @@ async function registerToken(token: string, platform: string) {
  * - tapping a notification opens the page it is about.
  */
 export function AppBridge() {
+  const t = useT();
   const [locked, setLocked] = useState(false);
   useEffect(() => {
     const capacitor = (window as CapacitorWindow).Capacitor;
@@ -162,9 +164,9 @@ export function AppBridge() {
     const shortcuts = capacitor.Plugins?.AppShortcuts;
     if (shortcuts) {
       void shortcuts.set({ shortcuts: [
-        { id: 'new-post', title: 'New post', description: 'Write and schedule a post' },
-        { id: 'approvals', title: 'Approvals', description: 'Posts waiting for review' },
-        { id: 'calendar', title: 'Calendar', description: 'Your publishing calendar' },
+        { id: 'new-post', title: t('New post'), description: t('Write and schedule a post') },
+        { id: 'approvals', title: t('Approvals'), description: t('Posts waiting for review') },
+        { id: 'calendar', title: t('Calendar'), description: t('Your publishing calendar') },
       ] }).catch(() => undefined);
       keep(shortcuts.addListener('click', ({ shortcutId }) => {
         const slug = localStorage.getItem('superstar-last-workspace');
@@ -259,13 +261,13 @@ export function AppBridge() {
   }, [inApp]);
   useEffect(() => {
     if (!locked) return;
-    void verifyBiometric('Unlock Superstar').then((ok) => { if (ok) setLocked(false); });
+    void verifyBiometric(t('Unlock Superstar')).then((ok) => { if (ok) setLocked(false); });
   }, [locked]);
   if (!locked) return null;
   return (
-    <div className="app-lock" role="dialog" aria-modal="true" aria-label="Superstar is locked">
-      <p className="app-lock-title">Superstar is locked</p>
-      <button type="button" className="primary" onClick={() => void verifyBiometric('Unlock Superstar').then((ok) => { if (ok) setLocked(false); })}>Unlock</button>
+    <div className="app-lock" role="dialog" aria-modal="true" aria-label={t('Superstar is locked')}>
+      <p className="app-lock-title">{t('Superstar is locked')}</p>
+      <button type="button" className="primary" onClick={() => void verifyBiometric(t('Unlock Superstar')).then((ok) => { if (ok) setLocked(false); })}>{t('Unlock')}</button>
     </div>
   );
 }

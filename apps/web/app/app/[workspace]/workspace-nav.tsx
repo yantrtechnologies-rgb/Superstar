@@ -3,6 +3,8 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import type { ReactNode } from 'react';
+import { msg } from '../../../lib/i18n';
+import { useT } from '../../../lib/i18n-client';
 
 const icon = (d: ReactNode) => (
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{d}</svg>
@@ -26,40 +28,39 @@ const icons = {
 };
 
 const groups = [
-  ['Publish', [['', 'Overview', 'home'], ['/calendar', 'Calendar', 'calendar'], ['/posts', 'Posts', 'posts'], ['/media', 'Media', 'media'], ['/channels', 'Channels', 'channels'], ['/reminders', 'Reminders', 'reminders']]],
-  ['Grow', [['/inbox', 'Inbox', 'inbox'], ['/analytics', 'Analytics', 'analytics'], ['/studio', 'AI Studio', 'studio'], ['/automations', 'Automations', 'automations']]],
-  ['Workspace', [['/settings/content', 'Tags & signatures', 'content'], ['/settings', 'Team settings', 'settings']]],
+  [msg('Publish'), [['', msg('Overview'), 'home'], ['/calendar', msg('Calendar'), 'calendar'], ['/posts', msg('Posts'), 'posts'], ['/media', msg('Media'), 'media'], ['/channels', msg('Channels'), 'channels'], ['/reminders', msg('Reminders'), 'reminders']]],
+  [msg('Grow'), [['/inbox', msg('Inbox'), 'inbox'], ['/analytics', msg('Analytics'), 'analytics'], ['/studio', msg('AI Studio'), 'studio'], ['/automations', msg('Automations'), 'automations']]],
+  [msg('Workspace'), [['/settings/content', msg('Tags & signatures'), 'content'], ['/settings', msg('Team settings'), 'settings']]],
 ] as const;
 
 /** Each section has its own colour; each item its own gradient icon tile (see .nav-icon in globals.css). */
 const groupTone = { Publish: 'sunrise', Grow: 'aurora', Workspace: 'ocean' } as const;
 
 export function WorkspaceNav({ workspace, canManage }: { workspace: string; canManage: boolean }) {
+  const t = useT();
   const pathname = usePathname();
   const base = '/app/' + workspace;
   return (
-    <nav aria-label="Workspace navigation" className="app-nav">
+    <nav aria-label={t('Workspace navigation')} className="app-nav">
       {groups.map(([title, items]) => (
-        <div key={title} className="app-nav" role="group" aria-label={title}>
-          <p className="app-nav-label" data-tone={groupTone[title]}>{title}</p>
-          {[...items, ...(title === 'Workspace' && canManage ? [['/billing', 'Usage and billing', 'billing'] as const] : [])].map(([suffix, label, name]) => {
+        <div key={title} className="app-nav" role="group" aria-label={t(title)}>
+          <p className="app-nav-label" data-tone={groupTone[title]}>{t(title)}</p>
+          {[...items, ...(title === 'Workspace' && canManage ? [['/billing', msg('Usage and billing'), 'billing'] as const] : [])].map(([suffix, label, name]) => {
             const href = base + suffix;
             const active = pathname === href || (suffix !== '' && pathname.startsWith(href + '/')
               && !(suffix === '/settings' && pathname.startsWith(base + '/settings/content')));
             return (
               <Link key={href} href={href} aria-current={active ? 'page' : undefined} data-item={name}>
                 <span className="nav-icon" data-item={name}>{icons[name]}</span>
-                <span className="nav-text">{label}</span>
+                <span className="nav-text">{t(label)}</span>
                 {name === 'studio' && <span className="nav-badge">AI</span>}
               </Link>
             );
           })}
-          {title === 'Workspace' && (
-            <Link href="/guide" data-item="guide">
+          {title === 'Workspace' && (<Link href="/guide" data-item="guide">
               <span className="nav-icon" data-item="guide">{icons.guide}</span>
-              <span className="nav-text">User guide</span>
-            </Link>
-          )}
+              <span className="nav-text">{t('User guide')}</span>
+            </Link>)}
         </div>
       ))}
     </nav>

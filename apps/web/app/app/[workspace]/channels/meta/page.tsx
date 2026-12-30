@@ -3,10 +3,12 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { requireUser } from '../../../../../lib/require-user';
 import { metaConnectionAction } from './actions';
+import { getT } from '../../../../../lib/i18n-server';
 
 export default async function MetaAccountSelection({ params, searchParams }: {
   params: Promise<{ workspace: string }>; searchParams: Promise<{ selection?: string }>;
 }) {
+  const t = await getT();
   const user = await requireUser();
   const { workspace } = await params;
   const { selection = '' } = await searchParams;
@@ -18,13 +20,14 @@ export default async function MetaAccountSelection({ params, searchParams }: {
     redirect('/app/' + workspace + '/channels?status=meta-unavailable');
   }
   const facebook = choices.provider === 'facebook';
-  const noun = facebook ? 'Page' : 'Instagram account';
   return (
     <>
-      <h1>Choose your {facebook ? 'Facebook Pages' : 'Instagram accounts'}</h1>
+      <h1>{facebook ? t('Choose your Facebook Pages') : t('Choose your Instagram accounts')}</h1>
       <p>
-        Superstar found {choices.accounts.length} {noun}{choices.accounts.length === 1 ? '' : 's'} you can publish to,
-        including Pages in your Meta Business portfolios. Tick every one you want in this workspace.
+        {facebook
+          ? choices.accounts.length === 1 ? t('Superstar found 1 Page you can publish to, including Pages in your Meta Business portfolios.') : t('Superstar found {count} Pages you can publish to, including Pages in your Meta Business portfolios.', { count: choices.accounts.length })
+          : choices.accounts.length === 1 ? t('Superstar found 1 Instagram account you can publish to, including Pages in your Meta Business portfolios.') : t('Superstar found {count} Instagram accounts you can publish to, including Pages in your Meta Business portfolios.', { count: choices.accounts.length })}{' '}
+        {t('Tick every one you want in this workspace.')}
       </p>
       <form action={metaConnectionAction} className="identity-form">
         <input type="hidden" name="intent" value="save" />
@@ -37,42 +40,39 @@ export default async function MetaAccountSelection({ params, searchParams }: {
         ))}
         {choices.unavailable.map((account) => (
           <label key={account.id} className="channel-choice" title={account.reason}>
-            <input type="checkbox" disabled /> <span>{account.name} <small>— can&apos;t connect: {account.reason}</small></span>
+            <input type="checkbox" disabled /> <span>{account.name} <small>{t('— can\'t connect: {reason}', { reason: t(account.reason) })}</small></span>
           </label>
         ))}
-        <button type="submit">Connect selected accounts</button>
+        <button type="submit">{t('Connect selected accounts')}</button>
       </form>
-      <Link href={'/app/' + workspace + '/channels'}>Cancel</Link>
+      <Link href={'/app/' + workspace + '/channels'}>{t('Cancel')}</Link>
 
       <section className="identity-form" aria-labelledby="missing-heading">
-        <h2 id="missing-heading">Missing a {facebook ? 'Page' : 'account'}?</h2>
+        <h2 id="missing-heading">{facebook ? t('Missing a Page?') : t('Missing an account?')}</h2>
         <p>
-          Facebook only shares the Pages you ticked the first time you allowed Superstar, and quietly reuses that choice afterwards.
-          To add another Page:
+          {t('Facebook only shares the Pages you ticked the first time you allowed Superstar, and quietly reuses that choice afterwards. To add another Page:')}
         </p>
         <ol>
-          <li>Choose <strong>Reconnect and choose Pages</strong> below.</li>
-          <li>In the Facebook window, choose <strong>Edit access</strong> (or <strong>Edit previous settings</strong>) instead of continuing straight away.</li>
-          <li>Tick every Page you want{facebook ? '' : ' (and its linked Instagram account)'}, or <strong>Opt in to all current and future Pages</strong>, then continue.</li>
+          <li>{t('Choose <strong>Reconnect and choose Pages</strong> below.', { strong: (text) => <strong>{text}</strong> })}</li>
+          <li>{t('In the Facebook window, choose <strong>Edit access</strong> (or <strong2>Edit previous settings</strong2>) instead of continuing straight away.', { strong: (text) => <strong>{text}</strong>, strong2: (text) => <strong>{text}</strong> })}</li>
+          <li>{facebook
+              ? t('Tick every Page you want, or <strong>Opt in to all current and future Pages</strong>, then continue.', { strong: (text) => <strong>{text}</strong> })
+              : t('Tick every Page you want (and its linked Instagram account), or <strong>Opt in to all current and future Pages</strong>, then continue.', { strong: (text) => <strong>{text}</strong> })}</li>
         </ol>
         <p>
-          If Facebook never offers that choice, remove Superstar under Facebook{' '}
-          <a href="https://www.facebook.com/settings/?tab=business_tools" target="_blank" rel="noreferrer">Settings → Business integrations</a>,
-          then reconnect. Facebook will then ask for the Pages from scratch.
+          {t('If Facebook never offers that choice, remove Superstar under Facebook <a>Settings → Business integrations</a>, then reconnect. Facebook will then ask for the Pages from scratch.', { a: (text) => <a href="https://www.facebook.com/settings/?tab=business_tools" target="_blank" rel="noreferrer">{text}</a> })}
         </p>
         <form action={metaConnectionAction}>
           <input type="hidden" name="intent" value="connect" />
           <input type="hidden" name="workspace" value={workspace} />
           <input type="hidden" name="provider" value={choices.provider} />
-          <button type="submit">Reconnect and choose Pages</button>
+          <button type="submit">{t('Reconnect and choose Pages')}</button>
         </form>
-        {facebook && (
-          <p>
+        {facebook && (<p>
             <small>
-              Personal Facebook profiles can&apos;t be connected: since 2018 Facebook lets apps publish only to Pages, not to personal timelines.
+              {t('Personal Facebook profiles can\'t be connected: since 2018 Facebook lets apps publish only to Pages, not to personal timelines.')}
             </small>
-          </p>
-        )}
+          </p>)}
       </section>
     </>
   );

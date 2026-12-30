@@ -1,37 +1,39 @@
 import Link from 'next/link';
 import { company } from '../company';
 import { PublicFooter } from '../public-footer';
+import { getT } from '../../lib/i18n-server';
 
-export const metadata = {
-  title: 'Contact',
-  description: 'Contact the team behind Superstar for support, billing, privacy or partnership questions.',
-};
+export async function generateMetadata() {
+  const t = await getT();
+  return { title: t('Contact'), description: t('Contact the team behind Superstar for support, billing, privacy or partnership questions.') };
+}
 
-export default function Contact() {
+export default async function Contact() {
+  const t = await getT();
   return (
     <main className="legal-page">
-      <nav className="public-nav" aria-label="Main navigation">
+      <nav className="public-nav" aria-label={t('Main navigation')}>
         <Link href="/" className="wordmark">Superstar</Link>
-        <div><Link href="/pricing">Pricing</Link><Link href="/login">Sign in</Link></div>
+        <div><Link href="/pricing">{t('Pricing')}</Link><Link href="/login">{t('Sign in')}</Link></div>
       </nav>
       <article>
-        <p className="legal-kicker">We usually reply within one working day</p>
-        <h1>Contact us</h1>
-        <p>Superstar is built and operated by {company.legalName}, a company registered in India. Write to us about support, billing, privacy or data deletion, or partnerships.</p>
+        <p className="legal-kicker">{t('We usually reply within one working day')}</p>
+        <h1>{t('Contact us')}</h1>
+        <p>{t('Superstar is built and operated by {legalName}, a company registered in India. Write to us about support, billing, privacy or data deletion, or partnerships.', { legalName: company.legalName })}</p>
 
         <div className="contact-card">
-          <p><strong>Email:</strong> <a href={`mailto:${company.email}`}>{company.email}</a></p>
-          <p><strong>Company:</strong> {company.legalName}</p>
-          <p><strong>Corporate Identification Number:</strong> {company.cin}</p>
-          <p><strong>Registered address:</strong> {company.address}</p>
-          <p><strong>Company website:</strong> <a href={company.website}>{company.website.replace(/^https:\/\/|\/$/g, '')}</a></p>
+          <p><strong>{t('Email:')}</strong> <a href={`mailto:${company.email}`}>{company.email}</a></p>
+          <p><strong>{t('Company:')}</strong> {company.legalName}</p>
+          <p><strong>{t('Corporate Identification Number:')}</strong> {company.cin}</p>
+          <p><strong>{t('Registered address:')}</strong> {company.address}</p>
+          <p><strong>{t('Company website:')}</strong> <a href={company.website}>{company.website.replace(/^https:\/\/|\/$/g, '')}</a></p>
         </div>
 
-        <h2>Common requests</h2>
+        <h2>{t('Common requests')}</h2>
         <ul>
-          <li><strong>Support:</strong> include your workspace name and, for a post that didn&apos;t publish, the error shown on the post.</li>
-          <li><strong>Billing and refunds:</strong> see the <Link href="/legal/refunds">refund and cancellation policy</Link> and include the Razorpay payment ID.</li>
-          <li><strong>Deleting your data:</strong> follow the <Link href="/legal/data-deletion">data deletion instructions</Link>.</li>
+          <li><strong>{t('Support:')}</strong> {t('include your workspace name and, for a post that didn\'t publish, the error shown on the post.')}</li>
+          <li><strong>{t('Billing and refunds:')}</strong> {t('see the <a>refund and cancellation policy</a> and include the Razorpay payment ID.', { a: (text) => <Link href="/legal/refunds">{text}</Link> })}</li>
+          <li><strong>{t('Deleting your data:')}</strong> {t('follow the <a>data deletion instructions</a>.', { a: (text) => <Link href="/legal/data-deletion">{text}</Link> })}</li>
         </ul>
       </article>
       <PublicFooter />

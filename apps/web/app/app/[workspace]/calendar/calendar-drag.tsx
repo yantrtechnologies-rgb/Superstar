@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useState, useTransition, type ReactNode } from 'react';
 import { rescheduleAction } from '../posts/composer-actions';
+import { useT } from '../../../../lib/i18n-client';
 
 /**
  * Adds drag-to-reschedule to the server-rendered calendar.
@@ -11,6 +12,7 @@ import { rescheduleAction } from '../posts/composer-actions';
  * time of day unless the post is dropped on an hour row.
  */
 export function CalendarDrag({ workspace, children }: { workspace: string; children: ReactNode }) {
+  const t = useT();
   const router = useRouter();
   const [pending, start] = useTransition();
   const [message, setMessage] = useState<{ text: string; bad?: boolean } | null>(null);
@@ -48,10 +50,10 @@ export function CalendarDrag({ workspace, children }: { workspace: string; child
         const hours = cell.dataset.hour !== undefined && source.hour !== undefined ? Number(cell.dataset.hour) - Number(source.hour) : 0;
         if (!days && !hours) return;
         const next = new Date(Date.parse(source.at) + days * 86_400_000 + hours * 3_600_000);
-        if (next.getTime() < Date.now()) { setMessage({ text: 'Posts can only be moved to a future time.', bad: true }); return; }
+        if (next.getTime() < Date.now()) { setMessage({ text: t('Posts can only be moved to a future time.'), bad: true }); return; }
         start(async () => {
           const result = await rescheduleAction(workspace, source.id, next.toISOString());
-          setMessage(result.ok ? { text: `Moved to ${next.toLocaleString()}.` } : { text: result.error, bad: true });
+          setMessage(result.ok ? { text: t('Moved to {date}.', { date: next.toLocaleString(t.language === 'en' ? undefined : t.locale) }) } : { text: result.error, bad: true });
           if (result.ok) router.refresh();
         });
       }}

@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { company } from '../../company';
+import { EnglishOnly } from '../../english-only';
 import { PublicFooter } from '../../public-footer';
 
 export const metadata = {
@@ -14,7 +15,8 @@ export default function PrivacyPolicy() {
         <Link href="/" className="wordmark">Superstar</Link>
         <div><Link href="/legal/terms">Terms</Link><Link href="/legal/data-deletion">Delete data</Link></div>
       </nav>
-      <article>
+      <article dir="ltr">
+        <EnglishOnly />
         <p className="legal-kicker">Effective 23 December 2026</p>
         <h1>Privacy Policy</h1>
         <p>Superstar is a social media planning and publishing service operated by {company.legalName} (CIN {company.cin}), {company.address} (&ldquo;we&rdquo;, &ldquo;us&rdquo;). We are responsible for the personal data processed through Superstar. This policy explains what information the service processes, why it is used, and the choices available to you.</p>

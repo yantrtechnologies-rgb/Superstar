@@ -3,11 +3,14 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getMembership, requireUser } from '../../../../lib/require-user';
 import { CalendarDrag } from './calendar-drag';
+import { msg } from '../../../../lib/i18n';
+import { getT } from '../../../../lib/i18n-server';
 
 const monthPattern = /^\d{4}-(?:0[1-9]|1[0-2])$/;
 const dayPattern = /^\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])$/;
-const weekdays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const weekdays = [msg('Sun'), msg('Mon'), msg('Tue'), msg('Wed'), msg('Thu'), msg('Fri'), msg('Sat')];
 const views = ['day', 'week', 'month', 'list'] as const;
+const viewNames = { day: msg('Day'), week: msg('Week'), month: msg('Month'), list: msg('List') };
 type View = (typeof views)[number];
 
 function zonedParts(date: Date, timeZone: string) {
@@ -26,6 +29,7 @@ export default async function Calendar({ params, searchParams }: {
   params: Promise<{ workspace: string }>;
   searchParams: Promise<{ group?: string; month?: string; view?: string; week?: string; day?: string }>;
 }) {
+  const t = await getT();
   const user = await requireUser();
   const { workspace } = await params;
   const membership = await getMembership(user.id, workspace);
@@ -37,8 +41,8 @@ export default async function Calendar({ params, searchParams }: {
   const selected = groups.find(({ id }) => id === group)?.id;
   const posts = await listPosts(user.id, workspace, true, selected);
   const timeZone = membership.workspace.timeZone;
-  const time = new Intl.DateTimeFormat('en', { timeStyle: 'short', timeZone });
-  const longDay = new Intl.DateTimeFormat('en', { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'UTC' });
+  const time = new Intl.DateTimeFormat(t.locale, { timeStyle: 'short', timeZone });
+  const longDay = new Intl.DateTimeFormat(t.locale, { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'UTC' });
   const today = zonedParts(new Date(), timeZone).key;
   const view: View = (views as readonly string[]).includes(rawView ?? '') ? rawView as View : 'month';
   const groupQuery = selected ? `&group=${encodeURIComponent(selected)}` : '';
@@ -60,7 +64,8 @@ export default async function Calendar({ params, searchParams }: {
   let anchorDay = today;
   if (view === 'day') {
     anchorDay = dayPattern.test(day ?? '') ? day! : today;
-    label = longDay.format(utc(anchorDay)) + ', ' + anchorDay.slice(0, 4);
+    label = t.language === 'en' ? longDay.format(utc(anchorDay)) + ', ' + anchorDay.slice(0, 4)
+      : new Intl.DateTimeFormat(t.locale, { dateStyle: 'full', timeZone: 'UTC' }).format(utc(anchorDay));
     previousHref = `?view=day&day=${keyOf(addDays(utc(anchorDay), -1))}${groupQuery}`;
     nextHref = `?view=day&day=${keyOf(addDays(utc(anchorDay), 1))}${groupQuery}`;
     currentMonth = anchorDay.slice(0, 7);
@@ -69,7 +74,7 @@ export default async function Calendar({ params, searchParams }: {
     const start = addDays(anchor, -anchor.getUTCDay());
     cells = Array.from({ length: 7 }, (_, index) => keyOf(addDays(start, index)));
     const end = addDays(start, 6);
-    const short = new Intl.DateTimeFormat('en', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+    const short = new Intl.DateTimeFormat(t.locale, { month: 'short', day: 'numeric', timeZone: 'UTC' });
     label = `${short.format(start)} – ${short.format(end)}, ${end.getUTCFullYear()}`;
     previousHref = `?view=week&week=${keyOf(addDays(start, -7))}${groupQuery}`;
     nextHref = `?view=week&week=${keyOf(addDays(start, 7))}${groupQuery}`;
@@ -85,11 +90,11 @@ export default async function Calendar({ params, searchParams }: {
       const value = index - leading + 1;
       return value >= 1 && value <= days ? `${currentMonth}-${String(value).padStart(2, '0')}` : null;
     });
-    label = new Intl.DateTimeFormat('en', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(first);
+    label = new Intl.DateTimeFormat(t.locale, { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(first);
     previousHref = `?month=${new Date(Date.UTC(year, monthNumber - 2, 1)).toISOString().slice(0, 7)}${groupQuery}`;
     nextHref = `?month=${new Date(Date.UTC(year, monthNumber, 1)).toISOString().slice(0, 7)}${groupQuery}`;
   } else {
-    label = 'Upcoming';
+    label = t('Upcoming');
   }
 
   function stateOf(post: (typeof posts)[number]) {
@@ -104,7 +109,7 @@ export default async function Calendar({ params, searchParams }: {
     const movable = canMove && post.state === 'SCHEDULED'
       && post.destinations.filter(({ parentId }) => !parentId).every(({ state: s }) => s === 'SCHEDULED' || s === 'CANCELED');
     const tag = post.tags[0]?.tag;
-    const text = post.revisions[0]?.content ?? 'Scheduled post';
+    const text = post.revisions[0]?.content ?? t('Scheduled post');
     return (
       <Link
         className={`calendar-post state-${state.toLowerCase()}${movable ? ' movable' : ''}`}
@@ -131,60 +136,53 @@ export default async function Calendar({ params, searchParams }: {
     <>
       <header className="page-header">
         <div>
-          <h1>Calendar</h1>
-          <p>Scheduled publishing in {timeZone}.{canMove ? ' Drag a scheduled post to move it.' : ''}</p>
+          <h1>{t('Calendar')}</h1>
+          <p>{t('Scheduled publishing in {timeZone}.', { timeZone })}{canMove && ` ${t('Drag a scheduled post to move it.')}`}</p>
         </div>
-        {canMove && <Link className="btn btn-primary" href={`${base}/posts/new`}>+ Create post</Link>}
+        {canMove && <Link className="btn btn-primary" href={`${base}/posts/new`}>{t('+ Create post')}</Link>}
       </header>
       <div className="calendar-layout">
-        <aside className="calendar-channels" aria-label="Connected channels">
-          <h2>Channels</h2>
-          {channels.length ? (
-            <ul>
+        <aside className="calendar-channels" aria-label={t('Connected channels')}>
+          <h2>{t('Channels')}</h2>
+          {channels.length ? (<ul>
               {channels.map((channel) => (
                 <li key={channel.id} title={channel.name}>
                   <span className="channel-avatar" data-provider={channel.provider} aria-hidden="true">{channel.name.slice(0, 1)}</span>
                   <span>{channel.name}</span>
                 </li>
               ))}
-            </ul>
-          ) : <p className="muted-line">No channels yet.</p>}
-          {canManageTeam(membership.role) && <Link className="btn" href={`${base}/channels`}>+ Add channel</Link>}
+            </ul>) : <p className="muted-line">{t('No channels yet.')}</p>}
+          {canManageTeam(membership.role) && <Link className="btn" href={`${base}/channels`}>{t('+ Add channel')}</Link>}
         </aside>
         <div>
           <div className="calendar-toolbar">
-            {view !== 'list' ? (
-              <nav className="calendar-nav" aria-label="Calendar period">
-                <Link href={previousHref} aria-label={`Previous ${view}`}>‹</Link>
-                <Link href={todayHref}>Today</Link>
-                <Link href={nextHref} aria-label={`Next ${view}`}>›</Link>
+            {view !== 'list' ? (<nav className="calendar-nav" aria-label={t('Calendar period')}>
+                <Link href={previousHref} aria-label={{ day: t('Previous day'), week: t('Previous week'), month: t('Previous month') }[view]}>‹</Link>
+                <Link href={todayHref}>{t('Today')}</Link>
+                <Link href={nextHref} aria-label={{ day: t('Next day'), week: t('Next week'), month: t('Next month') }[view]}>›</Link>
                 <strong>{label}</strong>
-              </nav>
-            ) : <strong>Upcoming posts</strong>}
-            {groups.length > 0 && (
-              <form className="calendar-filter" method="get">
-                <label htmlFor="group" className="sr-only">Client group</label>
+              </nav>) : <strong>{t('Upcoming posts')}</strong>}
+            {groups.length > 0 && (<form className="calendar-filter" method="get">
+                <label htmlFor="group" className="sr-only">{t('Client group')}</label>
                 <select id="group" name="group" defaultValue={selected ?? ''}>
-                  <option value="">All client groups</option>
+                  <option value="">{t('All client groups')}</option>
                   {groups.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
                 </select>
                 {view !== 'month' && <input type="hidden" name="view" value={view} />}
                 {view === 'month' && <input type="hidden" name="month" value={currentMonth} />}
                 {view === 'week' && week && <input type="hidden" name="week" value={week} />}
                 {view === 'day' && <input type="hidden" name="day" value={anchorDay} />}
-                <button type="submit">Apply</button>
-              </form>
-            )}
-            <nav className="segmented" aria-label="Calendar view">
+                <button type="submit">{t('Apply')}</button>
+              </form>)}
+            <nav className="segmented" aria-label={t('Calendar view')}>
               {views.map((item) => (
-                <Link key={item} href={viewHref(item)} aria-current={view === item ? 'page' : undefined}>{item[0]!.toUpperCase() + item.slice(1)}</Link>
+                <Link key={item} href={viewHref(item)} aria-current={view === item ? 'page' : undefined}>{t(viewNames[item])}</Link>
               ))}
             </nav>
           </div>
 
           <CalendarDrag workspace={workspace}>
-            {view === 'day' && (
-              <div className="day-view" role="grid" aria-label={label}>
+            {view === 'day' && (<div className="day-view" role="grid" aria-label={label}>
                 {Array.from({ length: 24 }, (_, hour) => {
                   const items = (entries.get(anchorDay) ?? []).filter((post) => zonedParts(post.scheduledAt!, timeZone).hour === hour);
                   return (
@@ -194,13 +192,11 @@ export default async function Calendar({ params, searchParams }: {
                     </div>
                   );
                 })}
-              </div>
-            )}
-            {(view === 'week' || view === 'month') && (
-              <div className={`content-calendar ${view}`} role="grid" aria-label={label}>
+              </div>)}
+            {(view === 'week' || view === 'month') && (<div className={`content-calendar ${view}`} role="grid" aria-label={label}>
                 {weekdays.map((name, index) => (
                   <div key={name} className={`calendar-weekday${view === 'week' && cells[index] === today ? ' today' : ''}`} role="columnheader">
-                    {name}{view === 'week' && cells[index] && <b>{Number(cells[index]!.slice(8))}</b>}
+                    {t(name)}{view === 'week' && cells[index] && <b>{Number(cells[index]!.slice(8))}</b>}
                   </div>
                 ))}
                 {cells.map((key, index) => (
@@ -212,25 +208,20 @@ export default async function Calendar({ params, searchParams }: {
                     </>}
                   </section>
                 ))}
-              </div>
-            )}
-            {view === 'list' && (
-              upcoming.length ? (
-                <ol className="calendar-list">
+              </div>)}
+            {view === 'list' && (upcoming.length ? (<ol className="calendar-list">
                   {upcoming.map((post) => <li key={post.id}><Chip post={post} showDate /></li>)}
-                </ol>
-              ) : <p className="muted-line">Nothing scheduled from today on.</p>
-            )}
+                </ol>) : <p className="muted-line">{t('Nothing scheduled from today on.')}</p>)}
           </CalendarDrag>
 
-          <div className="calendar-legend" aria-label="Status colours">
-            <span className="badge badge-muted" style={{ color: 'var(--accent-text)' }}>Scheduled</span>
-            <span className="badge badge-warn">Publishing</span>
-            <span className="badge badge-ok">Published</span>
-            <span className="badge badge-bad">Needs attention</span>
-            <span className="badge badge-muted">↻ Repeats</span>
+          <div className="calendar-legend" aria-label={t('Status colours')}>
+            <span className="badge badge-muted" style={{ color: 'var(--accent-text)' }}>{t('Scheduled')}</span>
+            <span className="badge badge-warn">{t('Publishing')}</span>
+            <span className="badge badge-ok">{t('Published')}</span>
+            <span className="badge badge-bad">{t('Needs attention')}</span>
+            <span className="badge badge-muted">{t('↻ Repeats')}</span>
           </div>
-          {!posts.length && <p className="muted-line">No scheduled posts yet. <Link href={`${base}/posts/new`}>Create a post</Link> and schedule it.</p>}
+          {!posts.length && <p className="muted-line">{t('No scheduled posts yet. <a>Create a post</a> and schedule it.', { a: (text) => <Link href={`${base}/posts/new`}>{text}</Link> })}</p>}
         </div>
       </div>
     </>

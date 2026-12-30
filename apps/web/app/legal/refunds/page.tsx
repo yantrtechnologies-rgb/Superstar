@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { company } from '../../company';
+import { EnglishOnly } from '../../english-only';
 import { PublicFooter } from '../../public-footer';
 
 export const metadata = {
@@ -14,7 +15,8 @@ export default function Refunds() {
         <Link href="/" className="wordmark">Superstar</Link>
         <div><Link href="/legal/privacy">Privacy</Link><Link href="/legal/terms">Terms</Link></div>
       </nav>
-      <article>
+      <article dir="ltr">
+        <EnglishOnly />
         <p className="legal-kicker">Effective 23 December 2026</p>
         <h1>Refund and Cancellation Policy</h1>
         <p>Superstar is operated by {company.legalName}. Paid plans are billed monthly through Razorpay: in Indian rupees with GST added at checkout for customers in India, or in US dollars where offered to customers outside India.</p>

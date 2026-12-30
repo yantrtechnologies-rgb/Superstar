@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { company } from '../../company';
+import { EnglishOnly } from '../../english-only';
 import { PublicFooter } from '../../public-footer';
 
 export const metadata = {
@@ -14,7 +15,8 @@ export default function DataDeletion() {
         <Link href="/" className="wordmark">Superstar</Link>
         <div><Link href="/legal/privacy">Privacy</Link><Link href="/legal/terms">Terms</Link></div>
       </nav>
-      <article>
+      <article dir="ltr">
+        <EnglishOnly />
         <p className="legal-kicker">Account and channel data</p>
         <h1>Data deletion instructions</h1>
         <p>You can remove a connected social account from Superstar at any time. Open <strong>Channels</strong> in your workspace, find the connection, and choose <strong>Disconnect</strong>. You can also revoke Superstar directly from the connected provider&apos;s apps and integrations settings.</p>

@@ -7,16 +7,18 @@ import {
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { z } from 'zod';
+import { getT } from '../../../../lib/i18n-server';
 import { requireUser } from '../../../../lib/require-user';
 
 const slugSchema = z.string().regex(/^[a-z0-9-]{1,64}$/);
 export type ActionResult<T = unknown> = { ok: true; value: T } | { ok: false; error: string };
 
-function failure(error: unknown): ActionResult<never> {
-  if (error instanceof z.ZodError) return { ok: false, error: 'Some fields are invalid. Check the post and try again.' };
-  if (error instanceof PostingSlotUnavailableError) return { ok: false, error: 'No free posting slot was found. Pick a time instead.' };
+async function failure(error: unknown): Promise<ActionResult<never>> {
+  const t = await getT();
+  if (error instanceof z.ZodError) return { ok: false, error: t('Some fields are invalid. Check the post and try again.') };
+  if (error instanceof PostingSlotUnavailableError) return { ok: false, error: t('No free posting slot was found. Pick a time instead.') };
   if (error instanceof WorkspaceAccessError || error instanceof ProviderConfigurationError || error instanceof AssetStorageError) {
-    return { ok: false, error: error.message };
+    return { ok: false, error: t(error.message) };
   }
   throw error;
 }
@@ -37,9 +39,9 @@ export async function uploadMediaAction(workspace: string, form: FormData): Prom
   const user = await requireUser();
   const slug = slugSchema.parse(workspace);
   const file = form.get('file');
-  if (!(file instanceof File) || !file.size) return { ok: false, error: 'Choose a file to upload.' };
+  if (!(file instanceof File) || !file.size) return { ok: false, error: (await getT())('Choose a file to upload.') };
   if (file.size > (file.type === 'video/mp4' ? videoLimit : imageLimit)) {
-    return { ok: false, error: 'Images must be under 2 MiB and MP4 videos under 20 MiB.' };
+    return { ok: false, error: (await getT())('Images must be under 2 MiB and MP4 videos under 20 MiB.') };
   }
   try {
     const asset = await uploadMedia(user.id, slug, { bytes: new Uint8Array(await file.arrayBuffer()), type: file.type, name: file.name });

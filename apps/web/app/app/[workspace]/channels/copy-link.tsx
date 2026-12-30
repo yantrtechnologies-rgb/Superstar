@@ -1,9 +1,11 @@
 'use client';
 
 import { useState } from 'react';
+import { useT } from '../../../../lib/i18n-client';
 
 /** A connect link the agency copies and sends to a client. */
 export function CopyLink({ url, label }: { url: string; label: string }) {
+  const t = useT();
   const [copied, setCopied] = useState(false);
   return (
     <span className="copy-link">
@@ -14,7 +16,7 @@ export function CopyLink({ url, label }: { url: string; label: string }) {
           setCopied(true);
           setTimeout(() => setCopied(false), 2000);
         } catch { /* The field stays selectable for a manual copy. */ }
-      }}>{copied ? 'Copied' : 'Copy link'}</button>
+      }}>{copied ? t('Copied') : t('Copy link')}</button>
     </span>
   );
 }

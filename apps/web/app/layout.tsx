@@ -2,8 +2,13 @@ import type { Metadata, Viewport } from 'next';
 import { Plus_Jakarta_Sans } from 'next/font/google';
 import type { ReactNode } from 'react';
 import { AppBridge } from './app-bridge';
+import { LanguageOffer } from './language-offer';
 import { siteUrl } from './company';
 import { currencyMark } from '../lib/currency';
+import { isRightToLeft, languageCookie } from '../lib/i18n';
+import { LanguageProvider } from '../lib/i18n-client';
+import { clientDictionary, getLanguage } from '../lib/i18n-server';
+import { cookies } from 'next/headers';
 import './globals.css';
 
 const sans = Plus_Jakarta_Sans({ subsets: ['latin'], variable: '--font-sans', display: 'swap' });
@@ -33,11 +38,19 @@ export const viewport: Viewport = { themeColor: '#0a0910', colorScheme: 'dark' }
  */
 const nativeAppMark = "try{if(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform())document.documentElement.setAttribute('data-native-app',window.Capacitor.getPlatform?window.Capacitor.getPlatform():'')}catch(e){}";
 
-export default function RootLayout({ children }: { children: ReactNode }) {
+export default async function RootLayout({ children }: { children: ReactNode }) {
+  const language = await getLanguage();
+  const chosen = (await cookies()).has(languageCookie);
   return (
     // The scripts above may add attributes to <html> before React starts.
-    <html lang="en" className={sans.variable} suppressHydrationWarning>
-      <body><script dangerouslySetInnerHTML={{ __html: nativeAppMark + currencyMark }} />{children}<AppBridge /></body>
+    <html lang={language} dir={isRightToLeft(language) ? 'rtl' : 'ltr'} className={sans.variable} suppressHydrationWarning>
+      <body><script dangerouslySetInnerHTML={{ __html: nativeAppMark + currencyMark }} />
+        <LanguageProvider language={language} dictionary={await clientDictionary(language)}>
+          {children}
+          {!chosen && <LanguageOffer />}
+          <AppBridge />
+        </LanguageProvider>
+      </body>
     </html>
   );
 }

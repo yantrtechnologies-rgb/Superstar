@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { getT } from '../../../lib/i18n-server';
 
 export const dynamic = 'force-dynamic';
 
@@ -8,6 +9,7 @@ export const dynamic = 'force-dynamic';
  * it. They load pages but do not submit forms, so the link is only used when the person presses the button.
  */
 export default async function ConfirmSignIn({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const t = await getT();
   const params = await searchParams;
   const provider = typeof params.provider === 'string' && /^[a-z0-9-]{1,40}$/.test(params.provider) ? params.provider : null;
   const fields = Object.entries(params)
@@ -17,19 +19,19 @@ export default async function ConfirmSignIn({ searchParams }: { searchParams: Pr
     return (
       <main className="identity-shell">
         <Link href="/" className="wordmark">Superstar</Link>
-        <h1>This sign-in link is incomplete</h1>
-        <p>Open the latest sign-in email again, or <Link href="/login">request a new link</Link>.</p>
+        <h1>{t('This sign-in link is incomplete')}</h1>
+        <p>{t('Open the latest sign-in email again, or <a>request a new link</a>.', { a: (text) => <Link href="/login">{text}</Link> })}</p>
       </main>
     );
   }
   return (
     <main className="identity-shell">
       <Link href="/" className="wordmark">Superstar</Link>
-      <h1>Confirm sign-in</h1>
-      <p>Press the button to finish signing in to Superstar.</p>
+      <h1>{t('Confirm sign-in')}</h1>
+      <p>{t('Press the button to finish signing in to Superstar.')}</p>
       <form method="get" action={`/api/auth/callback/${provider}`} className="identity-form">
         {fields.map(([key, value]) => <input key={key} type="hidden" name={key} value={value} />)}
-        <button type="submit" className="primary">Sign in to Superstar</button>
+        <button type="submit" className="primary">{t('Sign in to Superstar')}</button>
       </form>
     </main>
   );

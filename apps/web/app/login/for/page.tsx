@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { auth } from '../../../auth';
 import { switchAccountAction } from '../../app/actions';
 import { SubmitButton } from '../submit-button';
+import { getT } from '../../../lib/i18n-server';
 
 export const dynamic = 'force-dynamic';
 
@@ -20,6 +21,7 @@ function masked(email: string) {
  * in, they go straight on; if nobody is, they sign in; if someone else is, they are asked to switch.
  */
 export default async function LinkFor({ searchParams }: { searchParams: Promise<{ invite?: string; user?: string; next?: string }> }) {
+  const t = await getT();
   const { invite, user, next } = await searchParams;
   // Only pages emailed and WhatsApp links point at: a workspace's Reminders page, or one post on its Posts page.
   const onward = next && /^\/app\/[a-z0-9-]{1,64}\/(reminders|posts(\?post=[0-9a-f-]{36})?)$/.test(next) ? next : '/app';
@@ -35,15 +37,14 @@ export default async function LinkFor({ searchParams }: { searchParams: Promise<
   return (
     <main className="identity-shell">
       <Link href="/" className="wordmark">Superstar</Link>
-      <h1>This link is for another account</h1>
+      <h1>{t('This link is for another account')}</h1>
       <p>
-        The email was sent to <strong>{masked(intended)}</strong>, but this browser is signed in to Superstar
-        as <strong>{current}</strong>.
+        {t('The email was sent to {masked}, but this browser is signed in to Superstar as {current}.', { masked: <strong>{masked(intended)}</strong>, current: <strong>{current}</strong> })}
       </p>
       <form action={switchAccountAction} className="identity-form">
-        <SubmitButton className="primary" pending="Signing out…">Sign out and sign in as {masked(intended)}</SubmitButton>
+        <SubmitButton className="primary" pending={t('Signing out…')}>{t('Sign out and sign in as {masked}', { masked: masked(intended) })}</SubmitButton>
       </form>
-      <p><Link href="/app">Stay signed in as {current}</Link></p>
+      <p><Link href="/app">{t('Stay signed in as {current}', { current })}</Link></p>
     </main>
   );
 }

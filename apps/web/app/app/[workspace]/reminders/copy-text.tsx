@@ -1,9 +1,11 @@
 'use client';
 
 import { useState } from 'react';
+import { useT } from '../../../../lib/i18n-client';
 
 /** The text of a reminded post, with a button that copies it for pasting into the network. */
 export function CopyText({ text, label }: { text: string; label: string }) {
+  const t = useT();
   const [copied, setCopied] = useState(false);
   return (
     <div className="copy-text">
@@ -15,7 +17,7 @@ export function CopyText({ text, label }: { text: string; label: string }) {
           setCopied(true);
           setTimeout(() => setCopied(false), 2000);
         } catch { /* The field stays selectable for a manual copy. */ }
-      }}>{copied ? 'Copied' : 'Copy text'}</button>
+      }}>{copied ? t('Copied') : t('Copy text')}</button>
     </div>
   );
 }

@@ -1,15 +1,17 @@
 import { googleSignInAction } from './actions';
 import { SubmitButton } from './submit-button';
+import { getT } from '../../lib/i18n-server';
 
 /**
  * "Sign in with Google": Google shows its account chooser, so each person picks their own Google account.
  * Hidden in the iPhone app: Apple's guideline 4.8 allows it there only beside a private option like Sign in with Apple.
  */
-export function GoogleButton({ intent, label }: { intent?: string; label: string }) {
+export async function GoogleButton({ intent, label }: { intent?: string; label: string }) {
+  const t = await getT();
   return (
     <form action={googleSignInAction} className="identity-form google-sign-in not-on-iphone">
       {intent === 'channels' && <input type="hidden" name="intent" value="channels" />}
-      <SubmitButton className="google-button" pending="Opening Google…">
+      <SubmitButton className="google-button" pending={t('Opening Google…')}>
         <svg aria-hidden="true" width="18" height="18" viewBox="0 0 48 48">
           <path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z" />
           <path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z" />

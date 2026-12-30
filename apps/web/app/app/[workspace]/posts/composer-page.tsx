@@ -6,10 +6,13 @@ import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import { getMembership, requireUser } from '../../../../lib/require-user';
 import { Composer, type ComposerInitial } from './composer';
+import { msg } from '../../../../lib/i18n';
+import { getT } from '../../../../lib/i18n-server';
 
-const statusText: Record<string, string> = { duplicated: 'Copy created as a new draft. Edit it and schedule when ready.' };
+const statusText: Record<string, string> = { duplicated: msg('Copy created as a new draft. Edit it and schedule when ready.') };
 
 export async function ComposerPage({ workspace, postId, status }: { workspace: string; postId?: string; status?: string }) {
+  const t = await getT();
   const user = await requireUser();
   const membership = await getMembership(user.id, workspace);
   if (!membership) notFound();
@@ -36,14 +39,13 @@ export async function ComposerPage({ workspace, postId, status }: { workspace: s
     <>
       <header className="page-header">
         <div>
-          <h1>{existing ? 'Edit post' : 'Create post'}</h1>
-          <p>{existing ? `Revision ${existing.revision} · ${existing.state.replaceAll('_', ' ').toLowerCase()}` : 'Write once, then tailor it per channel.'}</p>
+          <h1>{existing ? t('Edit post') : t('Create post')}</h1>
+          <p>{existing ? `${t('Revision {revision}', { revision: existing.revision })} · ${t(existing.state.replaceAll('_', ' ').toLowerCase())}` : t('Write once, then tailor it per channel.')}</p>
         </div>
-        <Link className="btn" href={`/app/${workspace}/posts`}>Back to posts</Link>
+        <Link className="btn" href={`/app/${workspace}/posts`}>{t('Back to posts')}</Link>
       </header>
-      {status && Object.hasOwn(statusText, status) && <p role="status">{statusText[status]}</p>}
-      {editable ? (
-        <Composer
+      {status && Object.hasOwn(statusText, status) && <p role="status">{t(statusText[status]!)}</p>}
+      {editable ? (<Composer
           workspace={workspace}
           channels={channels.map(({ id, name, provider, clientGroupId }) => ({ id, name, provider, groupId: clientGroupId }))}
           groups={(settings?.clientGroups ?? []).map(({ id, name }) => ({ id, name }))}
@@ -58,12 +60,9 @@ export async function ComposerPage({ workspace, postId, status }: { workspace: s
           initial={initial}
           canApprove={canApprovePosts(membership.role)}
           timeZone={membership.workspace.timeZone}
-        />
-      ) : (
-        <section className="panel">
-          <p>This post is {existing?.state.toLowerCase()} and can no longer be edited. Duplicate it from the posts list to make a new version.</p>
-        </section>
-      )}
+        />) : (<section className="panel">
+          <p>{t('This post can no longer be edited (status: {state}). Duplicate it from the posts list to make a new version.', { state: t(existing?.state.toLowerCase() ?? '') })}</p>
+        </section>)}
     </>
   );
 }

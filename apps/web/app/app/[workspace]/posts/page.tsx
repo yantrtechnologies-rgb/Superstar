@@ -12,22 +12,24 @@ import { ApprovePanel, ChannelPicker } from '../post-approve';
 import { postMediaJobs } from '@cadencedesk/data';
 import { cancelDestinationAction, duplicateAction } from './composer-actions';
 import { ShareButton } from './share-button';
+import { msg } from '../../../../lib/i18n';
+import { getT } from '../../../../lib/i18n-server';
 
 const messages: Record<string, string> = {
-  saved: 'Post updated.',
-  draft: 'Draft saved.',
-  in_review: 'Submitted for approval.',
-  'channel-canceled': 'That channel was removed from the post. The other channels still publish.',
-  slot: 'No shared time was available in the next five weeks. Change the channel posting slots or choose a time manually.',
-  invalid: 'Check the text, time and selected destinations.',
-  provider: 'Check destination text and attachment limits.',
-  image: 'Use a PNG or JPEG up to 2 MiB. If the file is valid, ask your operator to check object storage.',
-  unavailable: 'That action is unavailable. Check the post status, approval and your workspace access.',
+  saved: msg('Post updated.'),
+  draft: msg('Draft saved.'),
+  in_review: msg('Submitted for approval.'),
+  'channel-canceled': msg('That channel was removed from the post. The other channels still publish.'),
+  slot: msg('No shared time was available in the next five weeks. Change the channel posting slots or choose a time manually.'),
+  invalid: msg('Check the text, time and selected destinations.'),
+  provider: msg('Check destination text and attachment limits.'),
+  image: msg('Use a PNG or JPEG up to 2 MiB. If the file is valid, ask your operator to check object storage.'),
+  unavailable: msg('That action is unavailable. Check the post status, approval and your workspace access.'),
 };
 
 const filters = [
-  ['', 'All'], ['DRAFT', 'Drafts'], ['IN_REVIEW', 'Awaiting approval'], ['APPROVED', 'Approved'], ['SCHEDULED', 'Scheduled'],
-  ['PUBLISHED', 'Published'], ['FAILED', 'Failed'], ['CANCELED', 'Canceled'],
+  ['', msg('All')], ['DRAFT', msg('Drafts')], ['IN_REVIEW', msg('Awaiting approval')], ['APPROVED', msg('Approved')], ['SCHEDULED', msg('Scheduled')],
+  ['PUBLISHED', msg('Published')], ['FAILED', msg('Failed')], ['CANCELED', msg('Canceled')],
 ] as const;
 
 /**
@@ -57,6 +59,7 @@ export default async function Posts({ params, searchParams }: {
   params: Promise<{ workspace: string }>;
   searchParams: Promise<{ status?: string; state?: string; reason?: string }>;
 }) {
+  const t = await getT();
   const user = await requireUser();
   const [{ workspace }, { status, state, reason }] = await Promise.all([params, searchParams]);
   const membership = await getMembership(user.id, workspace);
@@ -67,22 +70,22 @@ export default async function Posts({ params, searchParams }: {
   const canWrite = canWritePosts(membership.role);
   const canApprove = canApprovePosts(membership.role);
   const earliestSchedule = dateToWorkspaceTime(new Date(Date.now() + 60_000), membership.workspace.timeZone);
-  const format = new Intl.DateTimeFormat('en', { dateStyle: 'medium', timeStyle: 'short', timeZone: membership.workspace.timeZone });
+  const format = new Intl.DateTimeFormat(t.locale, { dateStyle: 'medium', timeStyle: 'short', timeZone: membership.workspace.timeZone });
   const base = `/app/${workspace}`;
   return (
     <>
       <header className="page-header">
         <div>
-          <h1>Posts</h1>
-          <p>Drafts, approvals and everything scheduled. Times shown in {membership.workspace.timeZone}.</p>
+          <h1>{t('Posts')}</h1>
+          <p>{t('Drafts, approvals and everything scheduled. Times shown in {timeZone}.', { timeZone: membership.workspace.timeZone })}</p>
         </div>
-        {canWrite && <Link className="btn btn-primary" href={`${base}/posts/new`}>+ Create post</Link>}
+        {canWrite && <Link className="btn btn-primary" href={`${base}/posts/new`}>{t('+ Create post')}</Link>}
       </header>
-      {status && (Object.hasOwn(messages, status) || Object.hasOwn(postMediaMessages, status)) && <p role="status">{messages[status] ?? postMediaMessages[status]}{reason && status !== 'saved' ? ` ${reason}` : ''}</p>}
-      <nav className="segmented" aria-label="Filter posts">
+      {status && (Object.hasOwn(messages, status) || Object.hasOwn(postMediaMessages, status)) && <p role="status">{t(messages[status] ?? postMediaMessages[status] ?? '')}{reason && status !== 'saved' ? ` ${t(reason)}` : ''}</p>}
+      <nav className="segmented" aria-label={t('Filter posts')}>
         {filters.map(([value, label]) => (
           <Link key={label} href={value ? `?state=${value}` : '?'} aria-current={(state ?? '') === value ? 'page' : undefined}>
-            {label} <small>{value ? allPosts.filter((post) => viewState(post) === value).length : allPosts.length}</small>
+            {t(label)} <small>{value ? allPosts.filter((post) => viewState(post) === value).length : allPosts.length}</small>
           </Link>
         ))}
       </nav>
@@ -99,136 +102,106 @@ export default async function Posts({ params, searchParams }: {
           <li key={post.id}>
             <article id={`post-${post.id}`}>
               <h2 className="post-head">
-                <span className={'badge ' + (({ SCHEDULED: 'badge-ok', PUBLISHED: 'badge-ok', APPROVED: 'badge-ok', IN_REVIEW: 'badge-warn', FAILED: 'badge-bad', CANCELED: 'badge-bad' } as Record<string, string>)[viewState(post)] ?? 'badge-muted')}>{viewState(post) === 'IN_REVIEW' ? 'awaiting approval' : viewState(post).replaceAll('_', ' ').toLowerCase()}</span><span className="sr-only"> · </span><small>Revision {post.revision}</small>
-                {post.repeatEveryDays && <small>· repeats every {post.repeatEveryDays} day{post.repeatEveryDays > 1 ? 's' : ''}</small>}
+                <span className={'badge ' + (({ SCHEDULED: 'badge-ok', PUBLISHED: 'badge-ok', APPROVED: 'badge-ok', IN_REVIEW: 'badge-warn', FAILED: 'badge-bad', CANCELED: 'badge-bad' } as Record<string, string>)[viewState(post)] ?? 'badge-muted')}>{viewState(post) === 'IN_REVIEW' ? t('awaiting approval') : t(viewState(post).toLowerCase())}</span><span className="sr-only"> · </span><small>{t('Revision {revision}', { revision: post.revision })}</small>
+                {post.repeatEveryDays && <small>{post.repeatEveryDays === 1 ? t('· repeats every day') : t('· repeats every {count} days', { count: post.repeatEveryDays })}</small>}
                 {post.tags.map(({ tag }) => <span key={tag.id} className="chip static" style={{ ['--tag' as string]: tag.color }}>{tag.name}</span>)}
               </h2>
               {post.scheduledAt && <p><time dateTime={post.scheduledAt.toISOString()}>{format.format(post.scheduledAt)}</time></p>}
               <p className="post-content">{latest?.content}</p>
-              {post.aiNote && (
-                <details className="ai-note" open={post.state === 'IN_REVIEW' || post.state === 'DRAFT'}>
-                  <summary>✨ AI suggestions</summary>
+              {post.aiNote && (<details className="ai-note" open={post.state === 'IN_REVIEW' || post.state === 'DRAFT'}>
+                  <summary>{t('✨ AI suggestions')}</summary>
                   <p style={{ whiteSpace: 'pre-line' }}>{post.aiNote}</p>
-                </details>
-              )}
-              {Object.keys(overrides).length > 0 && (
-                <details>
-                  <summary>Custom text for {Object.keys(overrides).length} channel{Object.keys(overrides).length > 1 ? 's' : ''}</summary>
+                </details>)}
+              {Object.keys(overrides).length > 0 && (<details>
+                  <summary>{Object.keys(overrides).length === 1 ? t('Custom text for 1 channel') : t('Custom text for {count} channels', { count: Object.keys(overrides).length })}</summary>
                   <ul className="review-comments">
                     {Object.entries(overrides).map(([id, text]) => (
-                      <li key={id}><strong>{channels.find((channel) => channel.id === id)?.name ?? 'Channel'}</strong><p className="post-content">{text}</p></li>
+                      <li key={id}><strong>{channels.find((channel) => channel.id === id)?.name ?? t('Channel')}</strong><p className="post-content">{text}</p></li>
                     ))}
                   </ul>
-                </details>
-              )}
-              {mediaIds.length > 0 && (
-                <div className="media-strip small">
+                </details>)}
+              {mediaIds.length > 0 && (<div className="media-strip small">
                   {mediaIds.slice(0, 6).map((id) => <MediaThumb key={id} src={`${base}/media/${id}`} type={types.get(id)} />)}
-                </div>
-              )}
+                </div>)}
               {canWrite && <PostMediaButtons workspace={workspace} postId={post.id} state={post.state} jobs={mediaJobs.get(post.id) ?? []} back="posts" />}
-              {thread.length > 0 && (
-                <details>
-                  <summary>Thread · {thread.length} item{thread.length > 1 ? 's' : ''}</summary>
+              {thread.length > 0 && (<details>
+                  <summary>{thread.length === 1 ? t('Thread · 1 item') : t('Thread · {count} items', { count: thread.length })}</summary>
                   <ol className="review-comments">
-                    {thread.map((item, index) => <li key={index}><span className="muted-line">after {item.delayMinutes} min</span><p className="post-content">{item.content}</p></li>)}
+                    {thread.map((item, index) => <li key={index}><span className="muted-line">{t('after {delayMinutes} min', { delayMinutes: item.delayMinutes })}</span><p className="post-content">{item.content}</p></li>)}
                   </ol>
-                </details>
-              )}
-              {latest?.channelIds.length ? (
-                <p className="muted-line">Channels: {channels.filter(({ id }) => latest.channelIds.includes(id)).map(({ id, name, provider }) => {
+                </details>)}
+              {latest?.channelIds.length ? (<p className="muted-line">{t('Channels: {list}', { list: channels.filter(({ id }) => latest.channelIds.includes(id)).map(({ id, name, provider }) => {
                   const visibility = visibilityLabel(provider, formats[id]);
-                  return visibility ? `${name} (${visibility})` : name;
-                }).join(', ')}</p>
-              ) : null}
+                  return visibility ? `${name} (${t(visibility)})` : name;
+                }).join(', ') })}</p>) : null}
 
               <div className="post-actions">
-                {editable && <Link className="btn" href={`${base}/posts/${post.id}/edit`}>Edit</Link>}
-                {canWrite && (
-                  <form action={duplicateAction}><Hidden workspace={workspace} id={post.id} /><button type="submit" className="btn">Duplicate</button></form>
-                )}
-                {canWrite && roots.some(({ state: s }) => s === 'SCHEDULED') && (
-                  <form action={cancelPostAction}><Hidden {...fields} /><button type="submit" className="btn">Cancel all pending</button></form>
-                )}
+                {editable && <Link className="btn" href={`${base}/posts/${post.id}/edit`}>{t('Edit')}</Link>}
+                {canWrite && (<form action={duplicateAction}><Hidden workspace={workspace} id={post.id} /><button type="submit" className="btn">{t('Duplicate')}</button></form>)}
+                {canWrite && roots.some(({ state: s }) => s === 'SCHEDULED') && (<form action={cancelPostAction}><Hidden {...fields} /><button type="submit" className="btn">{t('Cancel all pending')}</button></form>)}
               </div>
 
-              {canApprove && post.state === 'IN_REVIEW' && (
-                <ApprovePanel workspace={workspace} postId={post.id} revision={post.revision} channels={channels}
-                  checked={latest?.channelIds ?? []} back="posts" earliest={earliestSchedule} timeZone={membership.workspace.timeZone} />
-              )}
-              {canWrite && post.state === 'IN_REVIEW' && (
-                <ReviewLinkForm key={post.revision} workspace={workspace} postId={post.id} revision={post.revision} />
-              )}
-              {canWrite && post.reviewLinks.some((link) => link.revision === post.revision && !link.revokedAt && link.expiresAt > new Date()) && (
-                <ul className="workspaces-list" aria-label="Review links">
+              {canApprove && post.state === 'IN_REVIEW' && (<ApprovePanel workspace={workspace} postId={post.id} revision={post.revision} channels={channels}
+                  checked={latest?.channelIds ?? []} back="posts" earliest={earliestSchedule} timeZone={membership.workspace.timeZone} />)}
+              {canWrite && post.state === 'IN_REVIEW' && (<ReviewLinkForm key={post.revision} workspace={workspace} postId={post.id} revision={post.revision} />)}
+              {canWrite && post.reviewLinks.some((link) => link.revision === post.revision && !link.revokedAt && link.expiresAt > new Date()) && (<ul className="workspaces-list" aria-label={t('Review links')}>
                   {post.reviewLinks.filter((link) => link.revision === post.revision && !link.revokedAt && link.expiresAt > new Date()).map((link) => (
                     <li key={link.id}>
-                      <span>Revision {link.revision} · Expires {link.expiresAt.toISOString().slice(0, 10)}</span>
+                      <span>{t('Revision {revision} · Expires {date}', { revision: link.revision, date: link.expiresAt.toISOString().slice(0, 10) })}</span>
                       <form action={revokeReviewLinkAction}>
                         <input type="hidden" name="workspace" value={workspace} />
                         <input type="hidden" name="linkId" value={link.id} />
-                        <button type="submit">Revoke review link</button>
+                        <button type="submit">{t('Revoke review link')}</button>
                       </form>
                     </li>
                   ))}
-                </ul>
-              )}
-              {post.editorialComments.length > 0 && (
-                <ul className="review-comments" aria-label="Client feedback">
+                </ul>)}
+              {post.editorialComments.length > 0 && (<ul className="review-comments" aria-label={t('Client feedback')}>
                   {post.editorialComments.map((comment) => (
                     <li key={comment.id}>
-                      <span>Revision {comment.revision} · {comment.action === 'APPROVE' ? 'Client approved'
-                        : comment.action === 'CHANGES' ? 'Client requested changes' : 'Client comment'}</span>
+                      <span>{t('Revision {revision} · {value}', { revision: comment.revision, value: comment.action === 'APPROVE' ? t('Client approved')
+                        : comment.action === 'CHANGES' ? t('Client requested changes') : t('Client comment') })}</span>
                       {comment.body && <p className="post-content">{comment.body}</p>}
                     </li>
                   ))}
-                </ul>
-              )}
-              {canWrite && post.state === 'APPROVED' && (channels.length ? (
-                <form action={schedulePostAction} className="identity-form schedule-panel">
+                </ul>)}
+              {canWrite && post.state === 'APPROVED' && (channels.length ? (<form action={schedulePostAction} className="identity-form schedule-panel">
                   <Hidden {...fields} />
-                  <h3>Schedule</h3>
+                  <h3>{t('Schedule')}</h3>
                   {/* A post approved for certain channels can go to any of them; one approved without channels can go anywhere. */}
                   <ChannelPicker idPrefix={`schedule-${post.id}`}
                     channels={latest?.channelIds.length ? channels.filter(({ id }) => latest.channelIds.includes(id)) : channels}
                     checked={latest?.channelIds ?? []} />
                   <input type="hidden" name="timeZone" value={membership.workspace.timeZone} />
-                  <label htmlFor={`due-${post.id}`}>Schedule date and time ({membership.workspace.timeZone})</label>
+                  <label htmlFor={`due-${post.id}`}>{t('Schedule date and time ({timeZone})', { timeZone: membership.workspace.timeZone })}</label>
                   <input type="datetime-local" id={`due-${post.id}`} name="dueAt" min={earliestSchedule} />
                   <div className="post-actions">
-                    <button type="submit" name="mode" value="schedule" className="btn btn-primary">Schedule post</button>
-                    <button type="submit" name="mode" value="next" className="btn">Use next shared slot</button>
-                    <button type="submit" name="mode" value="now" className="btn">Publish now</button>
+                    <button type="submit" name="mode" value="schedule" className="btn btn-primary">{t('Schedule post')}</button>
+                    <button type="submit" name="mode" value="next" className="btn">{t('Use next shared slot')}</button>
+                    <button type="submit" name="mode" value="now" className="btn">{t('Publish now')}</button>
                   </div>
-                </form>
-              ) : <Link href={`${base}/channels`}>Connect a channel to schedule this post</Link>)}
-              {post.destinations.length > 0 && (
-                <ul className="workspaces-list">
+                </form>) : <Link href={`${base}/channels`}>{t('Connect a channel to schedule this post')}</Link>)}
+              {post.destinations.length > 0 && (<ul className="workspaces-list">
                   {post.destinations.map((destination) => (
                     <li key={destination.id}>
-                      <span>{destination.channel.name} · {destination.state.toLowerCase()}{destination.parentId ? ` · thread item ${Math.max(1, destination.threadIndex)}` : ''}</span>
-                      {destination.error && <p>{destination.error}</p>}
-                      {destination.permalink && <a href={destination.permalink} target="_blank" rel="noreferrer">Open in {getProvider(destination.channel.provider)?.name ?? 'provider'}</a>}
-                      {destination.permalink && <ShareButton url={destination.permalink} title={`Our post on ${destination.channel.name}`} />}
-                      {canWrite && !destination.parentId && destination.state === 'SCHEDULED' && roots.length > 1 && (
-                        <form action={cancelDestinationAction}>
+                      <span>{destination.channel.name} · {t(destination.state.toLowerCase())}{destination.parentId ? ` ${t('· thread item {max}', { max: Math.max(1, destination.threadIndex) })}` : ''}</span>
+                      {destination.error && <p>{t(destination.error)}</p>}
+                      {destination.permalink && <a href={destination.permalink} target="_blank" rel="noreferrer">{t('Open in {name}', { name: t(getProvider(destination.channel.provider)?.name ?? msg('provider')) })}</a>}
+                      {destination.permalink && <ShareButton url={destination.permalink} title={t('Our post on {name}', { name: destination.channel.name })} />}
+                      {canWrite && !destination.parentId && destination.state === 'SCHEDULED' && roots.length > 1 && (<form action={cancelDestinationAction}>
                           <input type="hidden" name="workspace" value={workspace} />
                           <input type="hidden" name="destinationId" value={destination.id} />
-                          <button type="submit" className="btn">Remove this channel</button>
-                        </form>
-                      )}
+                          <button type="submit" className="btn">{t('Remove this channel')}</button>
+                        </form>)}
                     </li>
                   ))}
-                </ul>
-              )}
+                </ul>)}
             </article>
           </li>
         );
-      })}</ul> : (
-        <section className="panel">
-          <p>{state ? 'No posts in this view.' : 'No posts yet.'} {canWrite && <Link href={`${base}/posts/new`}>Create your first post</Link>}</p>
-        </section>
-      )}
+      })}</ul> : (<section className="panel">
+          <p>{state ? t('No posts in this view.') : t('No posts yet.')} {canWrite && <Link href={`${base}/posts/new`}>{t('Create your first post')}</Link>}</p>
+        </section>)}
     </>
   );
 }

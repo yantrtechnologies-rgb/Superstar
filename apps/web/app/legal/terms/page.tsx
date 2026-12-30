@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { company } from '../../company';
+import { EnglishOnly } from '../../english-only';
 import { PublicFooter } from '../../public-footer';
 
 export const metadata = {
@@ -14,7 +15,8 @@ export default function Terms() {
         <Link href="/" className="wordmark">Superstar</Link>
         <div><Link href="/legal/privacy">Privacy</Link><Link href="/legal/data-deletion">Delete data</Link></div>
       </nav>
-      <article>
+      <article dir="ltr">
+        <EnglishOnly />
         <p className="legal-kicker">Effective 23 December 2026</p>
         <h1>Terms of Service</h1>
         <p>These terms govern access to Superstar, a service operated by {company.legalName} (CIN {company.cin}), {company.address} (&ldquo;we&rdquo;, &ldquo;us&rdquo;). By using the service, you agree to these terms and confirm that you are able to enter into them.</p>
