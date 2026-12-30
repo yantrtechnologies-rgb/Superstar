@@ -13,10 +13,10 @@ test('the language can be changed on the website, is remembered, and Arabic read
   await expect(page.locator('html')).toHaveAttribute('lang', 'es');
 
   await page.goto('/login');
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText(texts('es')['Sign in to Superstar']!);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(texts('es')['Sign in']!);
 
   await page.locator('#login-language').selectOption('ar');
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText(texts('ar')['Sign in to Superstar']!);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(texts('ar')['Sign in']!);
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
 
   await page.setViewportSize({ width: 390, height: 844 });
