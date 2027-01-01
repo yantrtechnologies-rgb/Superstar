@@ -3,6 +3,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { Prisma } from '@prisma/client';
 import { z } from 'zod';
 import { prisma } from './client';
+import { AccessEndedError, accessEnded, endAccess } from './oauth-common';
 import { isVideoVisibility, type OAuthProviderAdapter, ProviderConfigurationError, retryAfter, videoVisibilities } from './provider-contract';
 import { openToken, sealToken, vaultConfigured } from './token-vault';
 import { canManageTeam, WorkspaceAccessError } from './workspaces';
@@ -36,6 +37,7 @@ async function token(body: URLSearchParams) {
   const value = await response.json().catch(() => ({})) as Record<string, unknown>;
   if (!response.ok || typeof value.access_token !== 'string' || typeof value.expires_in !== 'number') {
     console.error(JSON.stringify({ event: 'youtube.token_failed', status: response.status, error: value.error, description: value.error_description }));
+    if (accessEnded(value)) throw new AccessEndedError('YouTube did not authorize this connection.');
     throw new ProviderConfigurationError('YouTube did not authorize this connection.');
   }
   return {
@@ -132,12 +134,18 @@ export async function youtubeAccess(channelId: string, workspaceId: string) {
   if (!current.refreshToken) return null;
   const config = settings();
   if (!config) return null;
+  const sealed = current.refreshToken;
   const refreshed = await token(new URLSearchParams({
     client_id: config.clientId, client_secret: config.clientSecret, grant_type: 'refresh_token',
-    refresh_token: openToken(current.refreshToken, base + '/refresh'),
-  }));
+    refresh_token: openToken(sealed, base + '/refresh'),
+  })).catch(async (error) => {
+    if (!(error instanceof AccessEndedError)) throw error;
+    await endAccess(channelId, sealed);
+    return null;
+  });
+  if (!refreshed) return null;
   await prisma.providerCredential.update({ where: { channelId }, data: {
-    accessToken: sealToken(refreshed.access, base + '/access'), accessExpiresAt: refreshed.expiresAt,
+    accessToken: sealToken(refreshed.access, base + '/access'), accessExpiresAt: refreshed.expiresAt, revokedAt: null,
   } });
   return refreshed.access;
 }

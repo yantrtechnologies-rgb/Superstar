@@ -1,4 +1,4 @@
-import { appSettings, channelAccess, disconnectChannel, finishState, saveChannels, startState, tokenRequest, toTokens } from './oauth-common';
+import { AccessEndedError, accessEnded, appSettings, channelAccess, disconnectChannel, finishState, saveChannels, startState, tokenRequest, toTokens } from './oauth-common';
 import { type OAuthProviderAdapter, ProviderConfigurationError, retryAfter } from './provider-contract';
 
 /** Pinterest API v5: each board the person picks becomes a Superstar channel; posts are image Pins. */
@@ -53,6 +53,7 @@ export const disconnectPinterest = (userId: string, slug: string, channelId: str
 async function refresh(refreshToken: string) {
   const { authorization } = basic();
   const reply = await tokenRequest(`${api}/oauth/token`, new URLSearchParams({ grant_type: 'refresh_token', refresh_token: refreshToken }), { Authorization: authorization });
+  if (accessEnded(reply?.data)) throw new AccessEndedError('Reconnect the Pinterest account.');
   return reply?.ok ? toTokens(reply.data) : null;
 }
 

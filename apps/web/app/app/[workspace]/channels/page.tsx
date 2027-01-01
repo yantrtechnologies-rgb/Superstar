@@ -107,8 +107,7 @@ export default async function Channels({ params, searchParams }: {
             const credential = channel.credential;
             const meta = channel.provider === 'facebook' || channel.provider === 'instagram';
             const oauth = provider?.kind === 'oauth' || meta;
-            const health = !credential || credential.revokedAt ? [t('Reconnect required'), 'badge-bad']
-              : credential.accessExpiresAt.getTime() <= Date.now() ? [t('Access token expired'), 'badge-warn'] : [t('Authorized'), 'badge-ok'];
+            const health = !credential || credential.needsReconnect ? [t('Reconnect required'), 'badge-bad'] : [t('Authorized'), 'badge-ok'];
             return (
               <li key={channel.id} className="channel-card">
                 <header>

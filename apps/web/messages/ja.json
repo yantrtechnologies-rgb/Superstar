@@ -48,7 +48,6 @@
  "API key revoked.": "APIキーを無効化しました。",
  "Accept invitation": "招待を承諾",
  "Access scopes": "アクセススコープ",
- "Access token expired": "アクセストークンの有効期限が切れました",
  "Account creation is not configured on this server.": "このサーバーでは、アカウント作成が設定されていません。",
  "Account disconnected from this workspace.": "このワークスペースからアカウントの接続を解除しました。",
  "Account menu": "アカウントメニュー",

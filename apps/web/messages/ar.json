@@ -48,7 +48,6 @@
  "API key revoked.": "تم إلغاء مفتاح API.",
  "Accept invitation": "قبول الدعوة",
  "Access scopes": "نطاقات الوصول",
- "Access token expired": "انتهت صلاحية رمز الوصول",
  "Account creation is not configured on this server.": "لم يتم إعداد إنشاء الحسابات على هذا الخادم.",
  "Account disconnected from this workspace.": "تم فصل الحساب عن مساحة العمل هذه.",
  "Account menu": "قائمة الحساب",

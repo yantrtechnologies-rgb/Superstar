@@ -1,4 +1,4 @@
-import { appSettings, channelAccess, disconnectChannel, finishState, saveChannels, startState, tokenRequest, toTokens } from './oauth-common';
+import { AccessEndedError, accessEnded, appSettings, channelAccess, disconnectChannel, finishState, saveChannels, startState, tokenRequest, toTokens } from './oauth-common';
 import { type OAuthProviderAdapter, ProviderConfigurationError, retryAfter } from './provider-contract';
 
 /**
@@ -65,6 +65,7 @@ async function refresh(refreshToken: string) {
   const { authorization } = basic();
   const reply = await tokenRequest('https://www.reddit.com/api/v1/access_token',
     new URLSearchParams({ grant_type: 'refresh_token', refresh_token: refreshToken }), { Authorization: authorization, 'User-Agent': userAgent });
+  if (accessEnded(reply?.data)) throw new AccessEndedError('Reconnect the Reddit account.');
   const tokens = reply?.ok ? toTokens(reply.data) : null;
   // Reddit keeps the same refresh token; carry it forward.
   return tokens ? { ...tokens, refresh: tokens.refresh ?? refreshToken } : null;

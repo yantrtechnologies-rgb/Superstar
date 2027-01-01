@@ -504,6 +504,7 @@ test('X text is counted the way X counts it', async () => {
 
 test('an X post carries a video sent in chunks once X has processed it', { timeout: 60_000 }, async () => {
   const { providers, validateProviderPost } = await import('@cadencedesk/data');
+  Object.assign(process.env, { X_CLIENT_ID: 'fixture-client', X_CLIENT_SECRET: 'fixture-secret', APP_URL: 'http://127.0.0.1:3930' });
   process.env.TOKEN_ENCRYPTION_KEY = Buffer.alloc(32, 0x19).toString('base64');
   const { sealToken } = await import('../../../packages/data/dist/token-vault.js');
   const owner = await prisma.user.create({ data: { email: 'x-video-' + crypto.randomUUID() + '@example.invalid' } });
@@ -521,6 +522,9 @@ test('an X post carries a video sent in chunks once X has processed it', { timeo
   globalThis.fetch = async (input, init) => {
     const url = new URL(input);
     assert.equal(url.hostname, 'api.x.com');
+    if (url.pathname === '/2/oauth2/token') {
+      return Response.json({ error: 'invalid_request', error_description: 'Value passed for the token was invalid.' }, { status: 400 });
+    }
     assert.equal(init.headers.Authorization, 'Bearer fixture-x');
     if (url.pathname === '/2/media/upload/initialize') {
       assert.deepEqual(JSON.parse(init.body), { media_type: 'video/mp4', total_bytes: video.bytes.byteLength, media_category: 'tweet_video' });
@@ -552,6 +556,14 @@ test('an X post carries a video sent in chunks once X has processed it', { timeo
     assert.equal(checks, 1);
     assert.deepEqual(posts, [{ text: 'Watch this', media: { media_ids: ['777'] } }]);
 
+    // X says "invalid_request" when a sign-in has ended; the channel then asks to be reconnected.
+    await prisma.providerCredential.update({ where: { channelId: channel.id }, data: {
+      accessExpiresAt: new Date(Date.now() - 1000), refreshToken: sealToken('fixture-old', `x/${workspace.id}/${channel.id}/refresh`),
+    } });
+    assert.deepEqual(await providers.x.publish(workspace.slug, channel, 'nonce', 'Hello'), { kind: 'failed', error: 'Reconnect the X account.' });
+    assert.deepEqual((await listChannels(owner.id, workspace.slug))[0].credential, { needsReconnect: true });
+    await prisma.providerCredential.update({ where: { channelId: channel.id }, data: { accessExpiresAt: new Date(Date.now() + 3_600_000), revokedAt: null } });
+
     final = 'failed';
     const refused = await providers.x.publish(workspace.slug, channel, 'nonce', 'Watch this', video, [video]);
     assert.equal(refused.kind, 'failed');
@@ -580,9 +592,10 @@ test('a YouTube post uploads with the visibility chosen for it', async () => {
   const originalFetch = globalThis.fetch;
   const uploads = [];
   const snippets = [];
+  let tokenReply = () => Response.json({ access_token: 'fixture-access', refresh_token: 'fixture-refresh', expires_in: 3600 });
   globalThis.fetch = async (input, init) => {
     const url = new URL(input);
-    if (url.href === 'https://oauth2.googleapis.com/token') return Response.json({ access_token: 'fixture-access', refresh_token: 'fixture-refresh', expires_in: 3600 });
+    if (url.href === 'https://oauth2.googleapis.com/token') return tokenReply();
     if (url.pathname === '/youtube/v3/channels') return Response.json({ items: [{ id: 'UCfixture', snippet: { title: 'Fixture channel' } }] });
     if (url.pathname === '/upload/youtube/v3/videos' && init.method === 'POST') {
       uploads.push(JSON.parse(init.body).status.privacyStatus);
@@ -614,6 +627,21 @@ test('a YouTube post uploads with the visibility chosen for it', async () => {
     await assert.rejects(saveComposerPost(owner.id, workspace.slug, {
       content: 'Shared', overrides: { [channel.id]: '\nOnly a description' }, channelIds: [channel.id], intent: 'review',
     }), (error) => error instanceof ProviderConfigurationError && /add a video title/.test(error.message));
+
+    // An expired hour of access renews by itself; only a sign-in Google refuses asks the person to reconnect.
+    const card = async () => (await listChannels(owner.id, workspace.slug)).find(({ id }) => id === channel.id).credential;
+    const expire = () => prisma.providerCredential.update({ where: { channelId: channel.id }, data: { accessExpiresAt: new Date(Date.now() - 1000) } });
+    await expire();
+    assert.deepEqual(await card(), { needsReconnect: false });
+    await send('Renewed');
+    assert.ok((await prisma.providerCredential.findUniqueOrThrow({ where: { channelId: channel.id } })).accessExpiresAt > new Date());
+    await expire();
+    tokenReply = () => Response.json({ error: 'internal_failure' }, { status: 503 });
+    await assert.rejects(send('Google is down'), ProviderConfigurationError);
+    assert.deepEqual(await card(), { needsReconnect: false });
+    tokenReply = () => Response.json({ error: 'invalid_grant' }, { status: 400 });
+    assert.deepEqual(await send('Access removed'), { kind: 'failed', error: 'Reconnect the YouTube channel.' });
+    assert.deepEqual(await card(), { needsReconnect: true });
 
     const draft = { content: 'Launch video', channelIds: [channel.id], intent: 'draft' };
     const saved = await saveComposerPost(owner.id, workspace.slug, { ...draft, formats: { [channel.id]: 'unlisted' } });

@@ -95,6 +95,17 @@ export async function disconnectChannel(provider: string, userId: string, slug: 
   });
 }
 
+/** The network no longer accepts the saved sign-in, so only the person can restore the connection. */
+export class AccessEndedError extends ProviderConfigurationError {}
+
+/** True only when the network refuses the saved sign-in itself, never for an outage or a wrong app setting. */
+export const accessEnded = (data: Record<string, unknown> | undefined) => data?.error === 'invalid_grant';
+
+/** Marks a channel "Reconnect required", unless another job renewed it or the person reconnected in the meantime. */
+export async function endAccess(channelId: string, refreshToken: string) {
+  await prisma.providerCredential.updateMany({ where: { channelId, refreshToken }, data: { revokedAt: new Date() } });
+}
+
 /** A channel's access token, refreshed through `refresh` when it is about to expire. Null means "reconnect". */
 export async function channelAccess(provider: string, channelId: string, workspaceId: string, refresh: (refreshToken: string) => Promise<Tokens | null>) {
   const current = await prisma.providerCredential.findFirst({ where: { channelId, channel: { workspaceId, provider } } });
@@ -102,10 +113,14 @@ export async function channelAccess(provider: string, channelId: string, workspa
   const base = binding(provider, workspaceId, channelId);
   if (current.accessExpiresAt > new Date(Date.now() + 60_000)) return openToken(current.accessToken, base + '/access');
   if (!current.refreshToken) return null;
-  const renewed = await refresh(openToken(current.refreshToken, base + '/refresh')).catch(() => null);
+  const sealed = current.refreshToken;
+  const renewed = await refresh(openToken(sealed, base + '/refresh')).catch(async (error) => {
+    if (error instanceof AccessEndedError) await endAccess(channelId, sealed);
+    return null;
+  });
   if (!renewed) return null;
   await prisma.providerCredential.update({ where: { channelId }, data: {
-    accessToken: sealToken(renewed.access, base + '/access'), accessExpiresAt: renewed.expiresAt,
+    accessToken: sealToken(renewed.access, base + '/access'), accessExpiresAt: renewed.expiresAt, revokedAt: null,
     ...(renewed.refresh ? { refreshToken: sealToken(renewed.refresh, base + '/refresh'), refreshExpiresAt: renewed.refreshExpiresAt ?? null } : {}),
   } });
   return renewed.access;

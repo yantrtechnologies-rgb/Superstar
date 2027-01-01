@@ -1,4 +1,4 @@
-import { appSettings, channelAccess, disconnectChannel, finishState, saveChannels, startState, tokenRequest, toTokens } from './oauth-common';
+import { AccessEndedError, accessEnded, appSettings, channelAccess, disconnectChannel, finishState, saveChannels, startState, tokenRequest, toTokens } from './oauth-common';
 import { type OAuthProviderAdapter, ProviderConfigurationError, retryAfter } from './provider-contract';
 
 /**
@@ -79,6 +79,7 @@ async function refresh(refreshToken: string) {
   const reply = await tokenRequest('https://oauth2.googleapis.com/token', new URLSearchParams({
     client_id: app.clientId, client_secret: app.clientSecret, grant_type: 'refresh_token', refresh_token: refreshToken,
   }));
+  if (accessEnded(reply?.data)) throw new AccessEndedError('Reconnect the Google Business Profile.');
   const tokens = reply?.ok ? toTokens(reply.data) : null;
   return tokens ? { ...tokens, refresh: tokens.refresh ?? refreshToken } : null;
 }

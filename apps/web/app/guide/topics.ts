@@ -106,7 +106,7 @@ export const guideTopics: GuideTopic[] = [
         ],
         points: [
           '**Authorized** or **Bot connected**: ready to post.',
-          '**Access token expired** or **Reconnect required**: the network ended the connection. Press the network’s connect button again and sign in. You keep the same channel and its scheduled posts.',
+          '**Reconnect required**: the network ended the connection. Press the network’s connect button again and sign in. You keep the same channel and its scheduled posts.',
         ],
         note: 'Networks connect the account that is signed in on your browser. Check that it is the right account first, or use a private window.',
       },

@@ -3,6 +3,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { Prisma } from '@prisma/client';
 import { z } from 'zod';
 import { prisma } from './client';
+import { AccessEndedError, accessEnded, endAccess } from './oauth-common';
 import { type OAuthProviderAdapter, ProviderConfigurationError, retryAfter, type PublishResult } from './provider-contract';
 import { openToken, sealToken, vaultConfigured } from './token-vault';
 import { canManageTeam, WorkspaceAccessError } from './workspaces';
@@ -31,7 +32,12 @@ async function exchange(body: URLSearchParams) {
     headers: { Authorization: `Basic ${Buffer.from(`${config.clientId}:${config.clientSecret}`).toString('base64')}` },
   }).catch(() => null);
   const value = await response?.json().catch(() => ({})) as Record<string, unknown> | undefined;
-  if (!response?.ok || typeof value?.access_token !== 'string') throw new ProviderConfigurationError('X did not authorize this connection.');
+  if (!response?.ok || typeof value?.access_token !== 'string') {
+    // X reports an ended sign-in as invalid_request, "Value passed for the token was invalid."
+    const ended = accessEnded(value) || (value?.error === 'invalid_request' && /token was invalid/i.test(String(value.error_description)));
+    if (ended) throw new AccessEndedError('X did not authorize this connection.');
+    throw new ProviderConfigurationError('X did not authorize this connection.');
+  }
   return {
     access: value.access_token, refresh: typeof value.refresh_token === 'string' ? value.refresh_token : undefined,
     expiresAt: new Date(Date.now() + (typeof value.expires_in === 'number' ? value.expires_in : 7200) * 1000),
@@ -105,12 +111,18 @@ async function access(channelId: string, workspaceId: string) {
   if (!current.refreshToken) return null;
   const config = settings();
   if (!config) return null;
+  const sealed = current.refreshToken;
   const tokens = await exchange(new URLSearchParams({
-    grant_type: 'refresh_token', refresh_token: openToken(current.refreshToken, base + '/refresh'), client_id: config.clientId,
-  }));
+    grant_type: 'refresh_token', refresh_token: openToken(sealed, base + '/refresh'), client_id: config.clientId,
+  })).catch(async (error) => {
+    if (!(error instanceof AccessEndedError)) throw error;
+    await endAccess(channelId, sealed);
+    return null;
+  });
+  if (!tokens) return null;
   await prisma.providerCredential.update({ where: { channelId }, data: {
     accessToken: sealToken(tokens.access, base + '/access'), accessExpiresAt: tokens.expiresAt,
-    refreshToken: tokens.refresh ? sealToken(tokens.refresh, base + '/refresh') : current.refreshToken,
+    refreshToken: tokens.refresh ? sealToken(tokens.refresh, base + '/refresh') : current.refreshToken, revokedAt: null,
   } });
   return tokens.access;
 }

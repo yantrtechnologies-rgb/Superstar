@@ -43,12 +43,21 @@ export async function connectChannel(userId: string, slug: string, providerId: P
   }, serializable);
 }
 
-export function listChannels(userId: string, slug: string) {
-  return prisma.channel.findMany({
+export async function listChannels(userId: string, slug: string) {
+  const channels = await prisma.channel.findMany({
     where: { workspace: { slug, memberships: { some: { userId } } } },
     orderBy: { name: 'asc' },
-    include: { credential: { select: { accessExpiresAt: true, revokedAt: true } } },
+    include: { credential: { select: { accessExpiresAt: true, refreshToken: true, refreshExpiresAt: true, revokedAt: true } } },
   });
+  const now = new Date();
+  return channels.map(({ credential, ...channel }) => ({
+    ...channel,
+    // Short-lived access (YouTube: an hour) is renewed when it is next needed, so its expiry alone means nothing to the person.
+    credential: credential && {
+      needsReconnect: Boolean(credential.revokedAt) || (credential.accessExpiresAt <= now
+        && (!credential.refreshToken || Boolean(credential.refreshExpiresAt && credential.refreshExpiresAt <= now))),
+    },
+  }));
 }
 
 export function listPosts(userId: string, slug: string, scheduledOnly = false, groupId?: string) {
